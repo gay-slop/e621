@@ -4,7 +4,7 @@ A web app for browsing [e621](https://e621.net), fine-tuned for the iPhone and b
 
 https://gay-slop.github.io/e621/
 
-Add it to home-screen for a quasi-native feel app.
+Add it to homescreen for a quasi-native feel app. Homescreen webapps will update automatically as new versions are deployed.
 
 ## Stand out features
 
