@@ -6,21 +6,40 @@ const AUTH_KEY = 'e621-auth';
 let auth = null;
 try { auth = JSON.parse(localStorage.getItem(AUTH_KEY)) || null; } catch { auth = null; }
 
-let queue = Promise.resolve();
+// Requests to e621 leave at least MIN_GAP apart. Urgent ones (autocomplete) go ahead of the
+// rest, and a request whose stale() is true by its turn is dropped without using a slot.
+const waiting = [];
 let last = 0;
+let pumping = false;
 
-function turn() {
-  const mine = queue.then(async () => {
-    const wait = last + MIN_GAP - Date.now();
-    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-    last = Date.now();
+export class Stale extends Error {}
+
+function turn({ urgent = false, stale = null } = {}) {
+  return new Promise((resolve, reject) => {
+    const item = { urgent, stale, resolve, reject };
+    const at = urgent ? waiting.findIndex((w) => !w.urgent) : -1;
+    if (at < 0) waiting.push(item);
+    else waiting.splice(at, 0, item);
+    pump();
   });
-  queue = mine.catch(() => {});
-  return mine;
 }
 
-async function send(method, path, { query = {}, form = null, as = auth } = {}) {
-  await turn();
+async function pump() {
+  if (pumping) return;
+  pumping = true;
+  while (waiting.length) {
+    const wait = last + MIN_GAP - Date.now();
+    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+    const item = waiting.shift();
+    if (item.stale?.()) { item.reject(new Stale('superseded')); continue; }
+    last = Date.now();
+    item.resolve();
+  }
+  pumping = false;
+}
+
+async function send(method, path, { query = {}, form = null, as = auth, urgent = false, stale = null, retry = method === 'GET' } = {}) {
+  await turn({ urgent, stale });
   const url = new URL(BASE + path);
   for (const [k, v] of Object.entries(query)) url.searchParams.set(k, v);
   const headers = {};
@@ -34,6 +53,11 @@ async function send(method, path, { query = {}, form = null, as = auth } = {}) {
   try {
     r = await fetch(url, { method, headers, body, credentials: 'omit' });
   } catch (e) {
+    // A refused request (e.g. rate limited) reaches the page as a network error: try once more.
+    if (retry) {
+      await new Promise((res) => setTimeout(res, 1000));
+      return send(method, path, { query, form, as, urgent, stale, retry: false });
+    }
     throw new Error(`e621 not reachable: ${e.message}`);
   }
   const text = await r.text();
@@ -132,17 +156,23 @@ export async function pools(ids) {
 
 const tagCache = new Map();
 
-export async function autocomplete(q) {
+export async function autocomplete(q, { stale = null } = {}) {
   q = (q || '').trim().toLowerCase();
   if (!q) return [];
   if (tagCache.has(q)) return tagCache.get(q);
+  // Sent without the login: e621 answers the browser's permission check (preflight) that a
+  // logged-in request needs with 404 on /tags/autocomplete.json, and suggestions are the same anyway.
+  const opts = { urgent: true, stale, as: null };
   const raw = [...q].length >= 3 && !q.includes('*')
-    ? await get('/tags/autocomplete.json', { 'search[name_matches]': q, expiry: 7 })
-    : await get('/tags.json', {
-      'search[name_matches]': q.includes('*') ? q : `${q}*`,
-      'search[order]': 'count',
-      'search[hide_empty]': 'true',
-      limit: 12,
+    ? await send('GET', '/tags/autocomplete.json', { ...opts, query: { 'search[name_matches]': q, expiry: 7 } })
+    : await send('GET', '/tags.json', {
+      ...opts,
+      query: {
+        'search[name_matches]': q.includes('*') ? q : `${q}*`,
+        'search[order]': 'count',
+        'search[hide_empty]': 'true',
+        limit: 12,
+      },
     });
   const tags = (Array.isArray(raw) ? raw : []).map((t) => ({
     name: t.name, count: t.post_count, category: t.category, alias: t.antecedent_name ?? null,

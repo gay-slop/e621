@@ -148,7 +148,7 @@ export class SearchScreen {
     const seq = ++this.seq;
     this.timer = setTimeout(async () => {
       try {
-        const tags = await e621.autocomplete(body);
+        const tags = await e621.autocomplete(body, { stale: () => seq !== this.seq });
         if (seq !== this.seq) return;
         const direct = (t) => (t.name.startsWith(body.replace(/\*.*/, '')) ? 0 : 1);
         tags.sort((a, b) => direct(a) - direct(b));
