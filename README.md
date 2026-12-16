@@ -4,6 +4,13 @@ A web app for browsing [e621](https://e621.net), fine-tuned for the iPhone and b
 
 https://gay-slop.github.io/e621/
 
+Add it to home-screen for a quasi-native feel app.
+
+## Stand out features
+
+* Fluid gestures for gallery, back edge swipe navigation
+* Filters, favorite posts and favorite searches synched with the account
+
 <p>
   <img src="screenshots/1-posts.jpg" width="200" alt="Search results grid">
   <img src="screenshots/2-post.jpg" width="200" alt="Post view">
