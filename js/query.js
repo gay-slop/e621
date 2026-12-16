@@ -42,7 +42,8 @@ export function finalTags(userQuery, order = store.settings.searchOrder) {
   const toks = userQuery.trim().split(/\s+/).filter(Boolean);
   if (!toks.some((t) => KEEPS_ORDER.test(t))) toks.push(`order:${order}`);
   if (!toks.some((t) => /^-?rating:/i.test(t))) {
-    for (const r of ['s', 'q', 'e']) if (!store.settings.ratings[r]) toks.push(`-rating:${r}`);
+    const shown = ratingsShown();
+    for (const r of RATINGS) if (!shown[r]) toks.push(`-rating:${r}`);
   }
   return toks.join(' ');
 }
@@ -81,6 +82,39 @@ export function dateLabel(end, period) {
   return `${fmt(start, { day: 'numeric', month: 'short' })} – ${fmt(end, { day: 'numeric', month: 'short' })}`;
 }
 
+export const RATINGS = ['s', 'q', 'e'];
+const RATING_LINE = /^rating:([sqe])[a-z]*$/i;
+
+// Ratings hidden by a blacklist line that is just rating:x (as e621 users hide a rating).
+function hiddenRatings(text = store.settings.blacklist) {
+  const hidden = new Set();
+  for (const line of (text || '').split('\n')) {
+    const m = line.trim().match(RATING_LINE);
+    if (m) hidden.add(m[1].toLowerCase());
+  }
+  return hidden;
+}
+
+// Which ratings are shown: those not blacklisted, and only safe ones in safe mode.
+export function ratingsShown() {
+  const hidden = hiddenRatings();
+  const shown = Object.fromEntries(RATINGS.map((r) => [r, !hidden.has(r)]));
+  if (store.settings.safeMode) shown.q = shown.e = false;
+  return shown;
+}
+
+// The blacklist with a rating hidden (a rating:x line added) or shown (its lines removed).
+export function withRatingHidden(text, r, hide) {
+  const lines = (text || '').split('\n').filter((l) => (l.trim().match(RATING_LINE)?.[1] || '').toLowerCase() !== r);
+  if (hide) lines.push(`rating:${r}`);
+  return lines.map((l) => l.trimEnd()).filter((l, i, all) => l || i < all.length - 1).join('\n').trim();
+}
+
+// Blacklisted user names (lines that are just user:name), for hiding their comments.
+export function blacklistedUsers() {
+  return new Set(blacklistLines().filter((l) => l.length === 1 && l[0].startsWith('user:')).map((l) => l[0].slice(5)));
+}
+
 function blacklistLines() {
   return store.settings.blacklist
     .split('\n')
@@ -107,7 +141,8 @@ function tokenMatches(post, tok) {
 // none of its -tags match, and at least one of its ~tags matches (if it has any).
 export function blacklistFilter() {
   const lines = blacklistLines();
-  return (post) => !lines.some((line) => {
+  const safeOnly = store.settings.safeMode;
+  return (post) => !(safeOnly && post.rating !== 's') && !lines.some((line) => {
     const any = line.filter((t) => t.startsWith('~')).map((t) => t.slice(1));
     return line.every((t) => {
       if (t.startsWith('~')) return true;

@@ -8,7 +8,8 @@ export const DEFAULTS = {
   dailyOrder: 'hot',
   searchOrder: 'id_desc',
   period: 'none',
-  ratings: { s: true, q: true, e: true },
+  safeMode: false,
+  blacklistUsers: false,
   blacklist: '',
   thumbs: 'sample',
   full: 'sample',
@@ -27,7 +28,14 @@ function readState() {
 
 export async function loadState(s = readState()) {
   const settings = s.settings || {};
-  store.settings = { ...structuredClone(DEFAULTS), ...settings, ratings: { ...DEFAULTS.ratings, ...(settings.ratings || {}) } };
+  store.settings = { ...structuredClone(DEFAULTS), ...settings };
+  // Ratings used to be a setting of their own; they are rating:x lines of the blacklist now.
+  if (settings.ratings) {
+    const hide = ['s', 'q', 'e'].filter((r) => settings.ratings[r] === false).map((r) => `rating:${r}`);
+    if (hide.length) store.settings.blacklist = [store.settings.blacklist, ...hide].filter(Boolean).join('\n');
+    delete store.settings.ratings;
+    save();
+  }
   delete store.settings.order;
   delete store.settings.blacklistSynced;
   if ((settings.v || 0) < 2) {

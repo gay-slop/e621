@@ -1,7 +1,7 @@
 import { h, toast, screenParts } from './util.js';
 import { store, setSetting, setUser, onSettings, exportState, importState } from './state.js';
 import * as e621 from './e621.js';
-import { ORDERS } from './query.js';
+import { ORDERS, ratingsShown, withRatingHidden } from './query.js';
 
 function segmented(key, options) {
   const wrap = h('div', { class: 'seg' });
@@ -84,17 +84,18 @@ export function settingsScreen() {
   const render = () => {
     const orderPicker = (key) => h('select', { onchange: (e) => setSetting(key, e.target.value) },
       ORDERS.map(([k, label]) => h('option', { value: k, selected: store.settings[key] === k }, label)));
+    const shown = ratingsShown();
     const ratings = h('div', { class: 'seg multi' },
-      [['s', 'Safe'], ['q', 'Questionable'], ['e', 'Explicit']].map(([r, label]) => {
-        const b = h('button', { class: store.settings.ratings[r] ? 'on' : '' }, label);
-        b.onclick = () => {
-          const next = { ...store.settings.ratings, [r]: !store.settings.ratings[r] };
+      [['s', 'Safe'], ['q', 'Questionable'], ['e', 'Explicit']].map(([r, label]) => h('button', {
+        class: shown[r] ? 'on' : '',
+        disabled: store.settings.safeMode && r !== 's',
+        onclick: () => {
+          const next = { ...shown, [r]: !shown[r] };
           if (!next.s && !next.q && !next.e) return;
-          setSetting('ratings', next);
-          b.classList.toggle('on', next[r]);
-        };
-        return b;
-      }));
+          setSetting('blacklist', withRatingHidden(store.settings.blacklist, r, !next[r]));
+          render();
+        },
+      }, label)));
     const bl = h('textarea', { rows: 6, autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', placeholder: 'one rule per line, e.g.\ngore\nferal -solo' }, store.settings.blacklist);
     let blTimer;
     bl.addEventListener('input', () => { clearTimeout(blTimer); blTimer = setTimeout(() => setSetting('blacklist', bl.value), 700); });
@@ -121,8 +122,10 @@ export function settingsScreen() {
         field('Daily order', orderPicker('dailyOrder')),
         field('Search order', orderPicker('searchOrder'), 'Added as an order: tag to new searches, so saved and recent searches keep it.'),
         field('Range', segmented('period', [['none', 'None'], ['day', 'Day'], ['week', 'Week'], ['month', 'Month']]), 'None shows all posts in one view; the others split them by date.'),
-        field('Ratings', ratings),
-        field('Blacklist', bl, `Same rules as on e621: all tags on a line must match; -tag excludes, ~tag means any of.${store.user ? ' This is the blacklist of your e621 account.' : ''}`),
+        field('Ratings', ratings, `Hidden ratings are rating: lines in the blacklist.${store.user ? ' Ratings, safe mode, blacklist and blacklist users are the settings of your e621 account.' : ''}`),
+        field('Safe mode', segmented('safeMode', [[true, 'On'], [false, 'Off']]), 'Only posts rated safe.'),
+        field('Blacklist', bl, 'Same rules as on e621: all tags on a line must match; -tag excludes, ~tag means any of.'),
+        field('Blacklist users', segmented('blacklistUsers', [[true, 'On'], [false, 'Off']]), 'Also hides comments from users blacklisted with a user:name line.'),
         field('Grid thumbnails', segmented('thumbs', [['sample', 'Sharp'], ['preview', 'Small']])),
         field('Viewer images', segmented('full', [['sample', 'Sample'], ['original', 'Original']]), 'Tapping an image always opens the original.'),
         field('Video quality', segmented('video', [['480p', '480p'], ['720p', '720p'], ['original', 'Original']])),
@@ -133,7 +136,7 @@ export function settingsScreen() {
   onSettings((k) => {
     if (el.hidden) return;
     // A blacklist that came from e621 is shown, unless it is being typed in right now.
-    if (k === 'user' || (k === 'blacklist' && document.activeElement !== el.querySelector('textarea'))) render();
+    if (['user', 'safeMode', 'blacklistUsers'].includes(k) || (k === 'blacklist' && document.activeElement !== el.querySelector('textarea'))) render();
   });
   return { el, render };
 }

@@ -206,15 +206,24 @@ async function userId() {
   return id;
 }
 
-export async function blacklist() {
-  if (!auth) return '';
+export async function filters() {
   const me = await get(`/users/${await userId()}.json`);
-  return me?.blacklisted_tags || '';
+  return {
+    blacklist: me?.blacklisted_tags || '',
+    safeMode: !!me?.enable_safe_mode,
+    blacklistUsers: !!me?.blacklist_users,
+  };
 }
 
-export async function setBlacklist(text) {
-  const id = await userId();
-  await send('PATCH', `/users/${id}.json`, { form: { 'user[blacklisted_tags]': text } });
+const FILTER_FIELDS = { blacklist: 'blacklisted_tags', safeMode: 'enable_safe_mode', blacklistUsers: 'blacklist_users' };
+
+export async function setFilters(changes) {
+  const form = {};
+  for (const [k, v] of Object.entries(changes)) {
+    if (FILTER_FIELDS[k]) form[`user[${FILTER_FIELDS[k]}]`] = typeof v === 'boolean' ? String(v) : v;
+  }
+  if (!Object.keys(form).length) return;
+  await send('PATCH', `/users/${await userId()}.json`, { form });
 }
 
 export async function savedSearches() {

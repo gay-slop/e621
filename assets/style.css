@@ -329,6 +329,7 @@ h1.qbtn { background: none; font-size: 18px; }
 .seg { display: flex; padding: 2px; border-radius: 10px; background: var(--panel); }
 .seg button { flex: 1; padding: 8px 4px; border-radius: 8px; color: var(--muted); font-size: 14px; }
 .seg button.on { background: var(--panel2); color: var(--text); font-weight: 600; }
+.seg button:disabled { opacity: .35; }
 .seg.multi button.on { color: var(--accent); }
 
 /* viewer */

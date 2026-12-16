@@ -6,7 +6,7 @@ import { openViewer, closeViewer, viewerOpen, viewerHooks, viewerScroll, zoomOpe
 import { SearchScreen, orderSelect } from './search.js';
 import { settingsScreen } from './settings.js';
 import * as nav from './nav.js';
-import { loadBlacklist } from './blacklist.js';
+import { loadFilters } from './filters.js';
 import { loadSaved } from './saved.js';
 
 const main = $('#screens');
@@ -237,7 +237,7 @@ function showScreen(state, how = {}) {
   if (state.s === 'search') search.show(how.back ? state.q || '' : state.q, { focus: !how.back });
   if (state.s === 'settings') {
     settings.render();
-    loadBlacklist();
+    loadFilters();
   }
   const sc = scroller(el);
   if (sc) sc.scrollTop = scrollPos.get(scrollKey(current)) || 0;
@@ -460,7 +460,7 @@ onSettings((key) => {
   // Logged in or out: the Favorites tab appears or goes, and posts reload with the account's
   // favorites and votes.
   if (key === 'user') renderTabs();
-  if (['dailyOrder', 'period', 'ratings', 'blacklist', 'user'].includes(key)) {
+  if (['dailyOrder', 'period', 'safeMode', 'blacklist', 'user'].includes(key)) {
     daily.reload();
     resetResults();
     if (current?.s === 'results' || current?.s === 'favs') {
@@ -501,7 +501,7 @@ window.visualViewport?.addEventListener('resize', fitKeyboard);
 fitKeyboard();
 async function start() {
   await loadState();
-  loadBlacklist();
+  loadFilters();
   loadSaved();
   daily.reload();
   pullToRefresh(daily.el, async (clear) => {
