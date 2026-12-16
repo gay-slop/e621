@@ -17,4 +17,6 @@ Add it to homescreen for a quasi-native feel app. Homescreen webapps will update
   <img src="screenshots/2-post.jpg" width="200" alt="Post view">
   <img src="screenshots/3-search.jpg" width="200" alt="Saved and recent searches">
   <img src="screenshots/4-autocomplete.jpg" width="200" alt="Tag autocomplete">
+  <img src="screenshots/5-settings.jpg" width="200" alt="Settings">
+  <img src="screenshots/6-settings.jpg" width="200" alt="Settings: filters">
 </p>
