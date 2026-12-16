@@ -1,0 +1,107 @@
+import { toast } from './util.js';
+import { bakeOrder } from './query.js';
+import * as e621 from './e621.js';
+
+const STATE_KEY = 'e621-state';
+
+export const DEFAULTS = {
+  dailyOrder: 'hot',
+  searchOrder: 'id_desc',
+  period: 'none',
+  ratings: { s: true, q: true, e: true },
+  blacklist: '',
+  thumbs: 'sample',
+  full: 'sample',
+  video: '720p',
+  autoplay: true,
+};
+
+export const store = { settings: structuredClone(DEFAULTS), saved: [], recent: [], user: null };
+
+const listeners = new Set();
+export const onSettings = (fn) => listeners.add(fn);
+
+function readState() {
+  try { return JSON.parse(localStorage.getItem(STATE_KEY)) || {}; } catch { return {}; }
+}
+
+export async function loadState(s = readState()) {
+  const settings = s.settings || {};
+  store.settings = { ...structuredClone(DEFAULTS), ...settings, ratings: { ...DEFAULTS.ratings, ...(settings.ratings || {}) } };
+  delete store.settings.order;
+  if ((settings.v || 0) < 2) {
+    store.settings.period = DEFAULTS.period;
+    store.settings.dailyOrder = DEFAULTS.dailyOrder;
+  }
+  store.settings.v = 2;
+  const baked = (list) => [...new Set((Array.isArray(list) ? list : []).map((q) => bakeOrder(q)))];
+  store.saved = baked(s.saved);
+  store.recent = baked(s.recent);
+  store.user = e621.user();
+}
+
+let saveTimer;
+export function save() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try {
+      localStorage.setItem(STATE_KEY, exportState());
+    } catch {
+      toast('Could not save');
+    }
+  }, 300);
+}
+
+export function exportState() {
+  const { settings, saved, recent } = store;
+  return JSON.stringify({ settings, saved, recent });
+}
+
+export async function importState(text) {
+  const s = JSON.parse(text);
+  if (!s || typeof s !== 'object' || Array.isArray(s)) throw new Error('not a settings file');
+  await loadState(s);
+  localStorage.setItem(STATE_KEY, exportState());
+}
+
+// Logging in or out changes what the app shows (Favorites tab, vote and favorite buttons).
+export function setUser(name) {
+  store.user = name || null;
+  listeners.forEach((fn) => fn('user'));
+}
+
+export function setSetting(key, value) {
+  store.settings[key] = value;
+  save();
+  listeners.forEach((fn) => fn(key));
+}
+
+export const normalize = (q) => q.trim().split(/\s+/).filter(Boolean).join(' ');
+
+export function addRecent(q) {
+  q = normalize(q);
+  if (!q) return;
+  store.recent = [q, ...store.recent.filter((r) => r !== q)].slice(0, 40);
+  save();
+}
+
+export const isSaved = (q) => store.saved.includes(normalize(q));
+
+export function toggleSaved(q) {
+  q = normalize(q);
+  if (!q) return false;
+  if (isSaved(q)) store.saved = store.saved.filter((s) => s !== q);
+  else store.saved = [q, ...store.saved];
+  save();
+  return isSaved(q);
+}
+
+export function removeRecent(q) {
+  store.recent = store.recent.filter((r) => r !== q);
+  save();
+}
+
+export function clearRecent() {
+  store.recent = [];
+  save();
+}
