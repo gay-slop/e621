@@ -6,7 +6,7 @@ import { openViewer, closeViewer, viewerOpen, viewerHooks, viewerScroll, zoomOpe
 import { SearchScreen, orderSelect } from './search.js';
 import { settingsScreen } from './settings.js';
 import * as nav from './nav.js';
-import { syncBlacklist } from './sync.js';
+import { loadBlacklist } from './blacklist.js';
 
 const main = $('#screens');
 const tabs = $('#tabs');
@@ -236,7 +236,7 @@ function showScreen(state, how = {}) {
   if (state.s === 'search') search.show(how.back ? state.q || '' : state.q, { focus: !how.back });
   if (state.s === 'settings') {
     settings.render();
-    syncBlacklist();
+    loadBlacklist();
   }
   const sc = scroller(el);
   if (sc) sc.scrollTop = scrollPos.get(scrollKey(current)) || 0;
@@ -496,7 +496,7 @@ window.visualViewport?.addEventListener('resize', fitKeyboard);
 fitKeyboard();
 async function start() {
   await loadState();
-  syncBlacklist();
+  loadBlacklist();
   daily.reload();
   pullToRefresh(daily.el, async (clear) => {
     const f = new Feed(dateTag(daily.date, store.settings.period), openPost, { order: store.settings.dailyOrder });

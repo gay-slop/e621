@@ -29,6 +29,7 @@ export async function loadState(s = readState()) {
   const settings = s.settings || {};
   store.settings = { ...structuredClone(DEFAULTS), ...settings, ratings: { ...DEFAULTS.ratings, ...(settings.ratings || {}) } };
   delete store.settings.order;
+  delete store.settings.blacklistSynced;
   if ((settings.v || 0) < 2) {
     store.settings.period = DEFAULTS.period;
     store.settings.dailyOrder = DEFAULTS.dailyOrder;

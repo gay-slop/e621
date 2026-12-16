@@ -122,7 +122,7 @@ export function settingsScreen() {
         field('Search order', orderPicker('searchOrder'), 'Added as an order: tag to new searches, so saved and recent searches keep it.'),
         field('Range', segmented('period', [['none', 'None'], ['day', 'Day'], ['week', 'Week'], ['month', 'Month']]), 'None shows all posts in one view; the others split them by date.'),
         field('Ratings', ratings),
-        field('Blacklist', bl, `Same rules as on e621: all tags on a line must match; -tag excludes, ~tag means any of.${store.user ? ' Kept in sync with your e621 account.' : ''}`),
+        field('Blacklist', bl, `Same rules as on e621: all tags on a line must match; -tag excludes, ~tag means any of.${store.user ? ' This is the blacklist of your e621 account.' : ''}`),
         field('Grid thumbnails', segmented('thumbs', [['sample', 'Sharp'], ['preview', 'Small']])),
         field('Viewer images', segmented('full', [['sample', 'Sample'], ['original', 'Original']]), 'Tapping an image always opens the original.'),
         field('Video quality', segmented('video', [['480p', '480p'], ['720p', '720p'], ['original', 'Original']])),
