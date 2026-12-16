@@ -8,6 +8,7 @@ Add it to homescreen for a quasi-native feel app. Homescreen webapps will update
 
 ## Stand out features
 
+* Daily/weekly/monthly main page
 * Fluid gestures for gallery, back edge swipe navigation
 * Filters, favorite posts and favorite searches synched with the account
 
