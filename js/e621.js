@@ -186,3 +186,19 @@ export async function setBlacklist(text) {
   const id = await userId();
   await send('PATCH', `/users/${id}.json`, { form: { 'user[blacklisted_tags]': text } });
 }
+
+export async function savedSearches() {
+  ensureLogin();
+  const list = await get('/saved_searches.json');
+  return (Array.isArray(list) ? list : []).filter((s) => !s.is_subscription && s.query);
+}
+
+export async function saveSearch(query) {
+  ensureLogin();
+  return send('POST', '/saved_searches.json', { form: { 'saved_search[query]': query } });
+}
+
+export async function deleteSavedSearch(id) {
+  ensureLogin();
+  await send('DELETE', `/saved_searches/${id}.json`);
+}

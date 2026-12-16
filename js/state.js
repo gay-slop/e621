@@ -86,15 +86,29 @@ export function addRecent(q) {
   save();
 }
 
-export const isSaved = (q) => store.saved.includes(normalize(q));
+// The same search with its tags in any order (e621 sorts the tags of the searches it saves).
+export const searchKey = (q) => normalize(q).toLowerCase().split(' ').sort().join(' ');
+
+const savedAs = (q) => store.saved.find((s) => searchKey(s) === searchKey(q));
+
+export const isSaved = (q) => savedAs(q) !== undefined;
 
 export function toggleSaved(q) {
   q = normalize(q);
   if (!q) return false;
-  if (isSaved(q)) store.saved = store.saved.filter((s) => s !== q);
+  const old = savedAs(q);
+  if (old !== undefined) store.saved = store.saved.filter((s) => s !== old);
   else store.saved = [q, ...store.saved];
   save();
-  return isSaved(q);
+  listeners.forEach((fn) => fn('saved', { q: old ?? q, on: old === undefined }));
+  return old === undefined;
+}
+
+// Replaces the saved searches with another list (the account's), keeping the screens in step.
+export function setSaved(list) {
+  store.saved = list;
+  save();
+  listeners.forEach((fn) => fn('saved', null));
 }
 
 export function removeRecent(q) {

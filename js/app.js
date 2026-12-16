@@ -7,6 +7,7 @@ import { SearchScreen, orderSelect } from './search.js';
 import { settingsScreen } from './settings.js';
 import * as nav from './nav.js';
 import { loadBlacklist } from './blacklist.js';
+import { loadSaved } from './saved.js';
 
 const main = $('#screens');
 const tabs = $('#tabs');
@@ -452,6 +453,10 @@ function resetTab(t) {
 viewerHooks({ search: runSearch });
 
 onSettings((key) => {
+  if (key === 'saved') {
+    search.renderLists();
+    search.updateStar();
+  }
   // Logged in or out: the Favorites tab appears or goes, and posts reload with the account's
   // favorites and votes.
   if (key === 'user') renderTabs();
@@ -497,6 +502,7 @@ fitKeyboard();
 async function start() {
   await loadState();
   loadBlacklist();
+  loadSaved();
   daily.reload();
   pullToRefresh(daily.el, async (clear) => {
     const f = new Feed(dateTag(daily.date, store.settings.period), openPost, { order: store.settings.dailyOrder });
