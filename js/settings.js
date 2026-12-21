@@ -88,7 +88,6 @@ export function settingsScreen() {
     const ratings = h('div', { class: 'seg multi' },
       [['s', 'Safe'], ['q', 'Questionable'], ['e', 'Explicit']].map(([r, label]) => h('button', {
         class: shown[r] ? 'on' : '',
-        disabled: store.settings.safeMode && r !== 's',
         onclick: () => {
           const next = { ...shown, [r]: !shown[r] };
           if (!next.s && !next.q && !next.e) return;
@@ -122,8 +121,7 @@ export function settingsScreen() {
         field('Daily order', orderPicker('dailyOrder')),
         field('Search order', orderPicker('searchOrder'), 'Added as an order: tag to new searches, so saved and recent searches keep it.'),
         field('Range', segmented('period', [['none', 'None'], ['day', 'Day'], ['week', 'Week'], ['month', 'Month']]), 'None shows all posts in one view; the others split them by date.'),
-        field('Ratings', ratings, `Hidden ratings are rating: lines in the blacklist.${store.user ? ' Ratings, safe mode, blacklist and blacklist users are the settings of your e621 account.' : ''}`),
-        field('Safe mode', segmented('safeMode', [[true, 'On'], [false, 'Off']]), 'Only posts rated safe.'),
+        field('Ratings', ratings, `Hidden ratings are rating: lines in the blacklist.${store.user ? ' Ratings, blacklist and blacklist users are the settings of your e621 account.' : ''}`),
         field('Blacklist', [segmented('blacklistOff', [[false, 'On'], [true, 'Off']]), bl], 'Same rules as on e621: all tags on a line must match; -tag excludes, ~tag means any of. Off lasts until the app is reopened; rating lines still apply.'),
         field('Blacklist users', segmented('blacklistUsers', [[true, 'On'], [false, 'Off']]), 'Also hides comments from users blacklisted with a user:name line.'),
         field('Grid thumbnails', segmented('thumbs', [['sample', 'Sharp'], ['preview', 'Small']])),
@@ -136,7 +134,7 @@ export function settingsScreen() {
   onSettings((k) => {
     if (el.hidden) return;
     // A blacklist that came from e621 is shown, unless it is being typed in right now.
-    if (['user', 'safeMode', 'blacklistUsers'].includes(k) || (k === 'blacklist' && document.activeElement !== el.querySelector('textarea'))) render();
+    if (['user', 'blacklistUsers'].includes(k) || (k === 'blacklist' && document.activeElement !== el.querySelector('textarea'))) render();
   });
   return { el, render };
 }

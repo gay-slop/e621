@@ -8,7 +8,6 @@ export const DEFAULTS = {
   dailyOrder: 'hot',
   searchOrder: 'id_desc',
   period: 'none',
-  safeMode: false,
   blacklistUsers: false,
   blacklist: '',
   thumbs: 'sample',
@@ -39,6 +38,7 @@ export async function loadState(s = readState()) {
   }
   delete store.settings.order;
   delete store.settings.blacklistSynced;
+  delete store.settings.safeMode;
   store.settings.blacklistOff = false;
   if ((settings.v || 0) < 2) {
     store.settings.period = DEFAULTS.period;

@@ -95,12 +95,10 @@ function hiddenRatings(text = store.settings.blacklist) {
   return hidden;
 }
 
-// Which ratings are shown: those not blacklisted, and only safe ones in safe mode.
+// Which ratings are shown: those not blacklisted.
 export function ratingsShown() {
   const hidden = hiddenRatings();
-  const shown = Object.fromEntries(RATINGS.map((r) => [r, !hidden.has(r)]));
-  if (store.settings.safeMode) shown.q = shown.e = false;
-  return shown;
+  return Object.fromEntries(RATINGS.map((r) => [r, !hidden.has(r)]));
 }
 
 // The blacklist with a rating hidden (a rating:x line added) or shown (its lines removed).
@@ -141,8 +139,7 @@ function tokenMatches(post, tok) {
 // none of its -tags match, and at least one of its ~tags matches (if it has any).
 export function blacklistFilter() {
   const lines = blacklistLines().filter((l) => !store.settings.blacklistOff || (l.length === 1 && RATING_LINE.test(l[0])));
-  const safeOnly = store.settings.safeMode;
-  return (post) => !(safeOnly && post.rating !== 's') && !lines.some((line) => {
+  return (post) => !lines.some((line) => {
     const any = line.filter((t) => t.startsWith('~')).map((t) => t.slice(1));
     return line.every((t) => {
       if (t.startsWith('~')) return true;
