@@ -365,7 +365,8 @@ h1.qbtn { background: none; font-size: 18px; }
 .media.full { overflow: hidden; }
 .media.full > img:not(.vposter), .media.full > video { position: absolute; left: 0; top: 0; right: auto; bottom: auto; transform-origin: 0 0; max-width: none; }
 .strip { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
-.media .strip img { position: absolute; left: 0; max-width: none; object-fit: fill; }
+.strip img { position: absolute; left: 0; max-width: none; object-fit: fill; opacity: 0; transition: opacity .2s; }
+.strip img.cur, .strip.zoomed img { opacity: 1; }
 .media.full .vctl { padding-bottom: calc(var(--bottom) + 10px); }
 .vctl {
   position: absolute;

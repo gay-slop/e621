@@ -819,179 +819,206 @@ async function loadComments(slide, p, page) {
 let fs = null; // { p, slide, box, el, side, bw, bh, w, h, s, x, y, lastTap }
 let ft = null; // the touch being followed in this state
 
-const samePool = (a, b) => !!a && !!b && (a.pools || []).some((id) => (b.pools || []).includes(id));
-
-// Zoomed in on a page of a pool, the pages next to it in the list (same pool, still images) are
-// laid out above and below it, at the same width, in one strip that pans like a single image:
-// it is panned vertically from page to page, and sideways swipes don't change post. Zooming
-// back out leaves the strip on the page in the middle of the screen.
-let strip = null; // { pool, el, orig, a, b, tops: Map j → top, hs: Map j → height, imgs: Map j → img }
-let fling = null;
-
+// Full screen on a page of a pool (portrait and landscape): the full-screen media is a strip
+// holding the pages next to it in the list (same pool, still images), stacked at the same width.
+// Only the open page shows until zoomed in; zoomed in, the strip pans like one long image, from
+// page to page, and sideways swipes don't change post. Zooming back out settles on the page in
+// the middle of the screen, which becomes the open post.
+// The view (fs or zoom) holds pg: { pool, el, i, a, b, w, tops: Map j → top, hs: Map j → height,
+// imgs: Map j → img }; its w and h are the strip's size and its transform moves the whole strip.
+const stillImage = (p) => !isVideo(p) && p.files.meta.ext !== 'swf';
 const stripPage = (j, pool) => {
   const p = cur.feed.posts[j];
-  return p && !p.pending && (p.pools || []).includes(pool) && !isVideo(p) && !['swf'].includes(p.files.meta.ext);
+  return !!p && !p.pending && (p.pools || []).includes(pool) && stillImage(p);
 };
 
-function stripPool() {
-  if (cur.feed.pending || fs.el.tagName !== 'IMG' || fs.el.classList.contains('vposter')) return null;
-  return (fs.p.pools || []).find((id) => stripPage(cur.i - 1, id) || stripPage(cur.i + 1, id)) ?? null;
+function poolRun(i) {
+  const p = cur.feed.posts[i];
+  if (!p || cur.feed.pending || !stillImage(p)) return null;
+  return (p.pools || []).find((id) => stripPage(i - 1, id) || stripPage(i + 1, id)) ?? null;
 }
 
-function enterStrip() {
-  if (strip || !fs || fs.s <= 1.01) return;
-  const pool = stripPool();
-  if (pool == null) return;
+// The view's w and h are the open page's fitted size when this is called.
+function makePages(V, i, pool, img) {
   const el = h('div', { class: 'strip' });
-  el.style.width = `${fs.w}px`;
-  strip = { pool, el, orig: fs.el, a: cur.i, b: cur.i, tops: new Map([[cur.i, 0]]), hs: new Map([[cur.i, fs.h]]), imgs: new Map() };
-  const img = h('img', { alt: '', src: fs.el.currentSrc || fs.el.src });
-  strip.imgs.set(cur.i, img);
+  img.classList.add('cur');
   el.append(img);
-  fs.box.append(el);
-  fs.orig = fs.el;
-  fs.el.style.visibility = 'hidden';
-  fs.el = el;
-  stripLayout();
-  fsApply();
+  V.pg = { pool, el, i, a: i, b: i, w: V.w, tops: new Map([[i, 0]]), hs: new Map([[i, V.h]]), imgs: new Map([[i, img]]) };
+  pagesLayout(V);
+  return el;
 }
 
-// Page heights at the strip's width; the container starts at the top of its first page.
-function stripLayout() {
-  const { el, a, tops, hs, imgs } = strip;
-  const top0 = tops.get(a);
+function pagesLayout(V) {
+  const pg = V.pg;
+  const top0 = pg.tops.get(pg.a);
   let total = 0;
-  for (let j = strip.a; j <= strip.b; j++) {
-    const img = imgs.get(j);
-    Object.assign(img.style, { top: `${tops.get(j) - top0}px`, width: `${fs.w}px`, height: `${hs.get(j)}px` });
-    total += hs.get(j);
+  for (let j = pg.a; j <= pg.b; j++) {
+    const img = pg.imgs.get(j);
+    if (img) Object.assign(img.style, { top: `${pg.tops.get(j) - top0}px`, width: `${pg.w}px`, height: `${pg.hs.get(j)}px` });
+    total += pg.hs.get(j);
   }
-  el.style.height = `${total}px`;
-  fs.h = total;
+  pg.el.style.width = `${pg.w}px`;
+  pg.el.style.height = `${total}px`;
+  V.w = pg.w;
+  V.h = total;
 }
 
-const pageHeight = (p) => fs.w * (p.files.original.height || 1) / (p.files.original.width || 1);
+const pageTop = (pg, j = pg.i) => pg.tops.get(j) - pg.tops.get(pg.a);
 
-// Adds pages while the screen comes within two screens of either end, and loads images near it.
-function stripExtend() {
-  if (!strip || !fs) return;
-  const margin = (2 * fs.bh) / fs.s;
-  const top0 = strip.tops.get(strip.a);
-  const viewTop = -fs.y / fs.s + top0;
-  const viewBottom = viewTop + fs.bh / fs.s;
+// Same rule as before for a single media: a dimension smaller than the area is centred, a larger
+// one may not leave a gap at either edge. A strip not zoomed in is held on its open page; while
+// pinching (free) or zoomed in, the whole strip counts.
+function clampView(V, free = false) {
+  const sw = V.w * V.s;
+  V.x = sw <= V.bw ? (V.bw - sw) / 2 : Math.min(0, Math.max(V.bw - sw, V.x));
+  let top = 0;
+  let hh = V.h;
+  if (V.pg && !free && V.s <= 1.01) {
+    top = pageTop(V.pg);
+    hh = V.pg.hs.get(V.pg.i);
+  }
+  const sh = hh * V.s;
+  const ty = top * V.s;
+  V.y = sh <= V.bh ? (V.bh - sh) / 2 - ty : Math.min(-ty, Math.max(V.bh - sh - ty, V.y));
+}
+
+// Adds pages while the screen comes within two screens of either end of the strip, and loads
+// the images near the screen (the sample first, then the original). onShift gets the height
+// added above, which moves the strip's origin.
+function pagesExtend(V, onShift) {
+  const pg = V.pg;
+  const zoomed = V.s > 1.01;
+  pg.el.classList.toggle('zoomed', zoomed);
+  const margin = (2 * V.bh) / V.s;
+  const viewTop = -V.y / V.s + pg.tops.get(pg.a);
+  const viewBottom = viewTop + V.bh / V.s;
   let changed = false;
-  while (viewTop - margin < strip.tops.get(strip.a) && stripPage(strip.a - 1, strip.pool)) {
-    const j = strip.a - 1;
-    const hgt = pageHeight(cur.feed.posts[j]);
-    strip.tops.set(j, strip.tops.get(strip.a) - hgt);
-    strip.hs.set(j, hgt);
-    strip.a = j;
-    // The strip grows upwards: its origin moves up by this page, so it shifts down to stay put.
-    fs.y -= hgt * fs.s;
-    if (ft) ft.y -= hgt * (ft.pinch ? ft.s : fs.s);
+  while (zoomed && viewTop - margin < pg.tops.get(pg.a) && stripPage(pg.a - 1, pg.pool)) {
+    const j = pg.a - 1;
+    const p = cur.feed.posts[j];
+    const hgt = pg.w * (p.files.original.height || 1) / (p.files.original.width || 1);
+    pg.tops.set(j, pg.tops.get(pg.a) - hgt);
+    pg.hs.set(j, hgt);
+    pg.a = j;
+    V.y -= hgt * V.s;
+    onShift?.(hgt);
     changed = true;
   }
-  const bottom = () => strip.tops.get(strip.b) + strip.hs.get(strip.b);
-  while (viewBottom + margin > bottom() && stripPage(strip.b + 1, strip.pool)) {
-    const j = strip.b + 1;
-    strip.tops.set(j, bottom());
-    strip.hs.set(j, pageHeight(cur.feed.posts[j]));
-    strip.b = j;
+  const bottom = () => pg.tops.get(pg.b) + pg.hs.get(pg.b);
+  while (zoomed && viewBottom + margin > bottom() && stripPage(pg.b + 1, pg.pool)) {
+    const j = pg.b + 1;
+    const p = cur.feed.posts[j];
+    pg.tops.set(j, bottom());
+    pg.hs.set(j, pg.w * (p.files.original.height || 1) / (p.files.original.width || 1));
+    pg.b = j;
     changed = true;
   }
-  if (viewBottom + margin > bottom() && strip.b === cur.feed.posts.length - 1 && !cur.feed.done) {
+  if (zoomed && viewBottom + margin > bottom() && pg.b === cur.feed.posts.length - 1 && !cur.feed.done) {
     const f = cur.feed;
-    f.more().then(() => { if (cur?.feed === f) stripExtend(); });
+    f.more().then(() => {
+      if (cur?.feed !== f || V.pg !== pg) return;
+      if (V === fs) fsApply();
+      else if (V === zoom) applyZoom();
+    });
   }
-  for (let j = strip.a; j <= strip.b; j++) {
-    if (strip.imgs.has(j)) continue;
-    const img = h('img', { alt: '', decoding: 'async' });
-    strip.imgs.set(j, img);
-    strip.el.append(img);
+  for (let j = pg.a; j <= pg.b; j++) {
+    if (pg.imgs.has(j)) continue;
+    const img = h('img', { alt: '', decoding: 'async', draggable: 'false' });
+    pg.imgs.set(j, img);
+    pg.el.append(img);
+    changed = true;
   }
-  for (const [j, img] of strip.imgs) {
-    const t = strip.tops.get(j);
-    const near = t < viewBottom + margin && t + strip.hs.get(j) > viewTop - margin;
-    if (near && !img.getAttribute('src')) {
-      const p = cur.feed.posts[j];
-      img.src = mainImage(p);
-      if (p.files.meta.ext !== 'gif') {
-        const full = new Image();
-        full.onload = () => { img.src = full.src; };
-        full.src = p.files.original.url;
-      }
+  for (const [j, img] of pg.imgs) {
+    if (img.getAttribute('src')) continue;
+    const t = pg.tops.get(j);
+    if (t > viewBottom + margin || t + pg.hs.get(j) < viewTop - margin) continue;
+    const p = cur.feed.posts[j];
+    img.src = mainImage(p);
+    if (p.files.meta.ext !== 'gif') {
+      const full = new Image();
+      full.onload = () => { img.src = full.src; };
+      full.src = p.files.original.url;
     }
   }
-  if (changed) {
-    stripLayout();
-    fsApply();
-  }
+  if (changed) pagesLayout(V);
 }
 
 // The page in the middle of the screen.
-function stripCentre() {
-  const y = (fs.bh / 2 - fs.y) / fs.s + strip.tops.get(strip.a);
-  for (let j = strip.a; j <= strip.b; j++) {
-    if (y < strip.tops.get(j) + strip.hs.get(j)) return j;
+function pagesCentre(V) {
+  const pg = V.pg;
+  const y = (V.bh / 2 - V.y) / V.s + pg.tops.get(pg.a);
+  for (let j = pg.a; j <= pg.b; j++) {
+    if (y < pg.tops.get(j) + pg.hs.get(j)) return j;
   }
-  return strip.b;
+  return pg.b;
 }
 
-function dropStrip() {
-  stopFling();
-  if (!strip) return;
-  strip.el.remove();
-  strip.orig.style.visibility = '';
-  if (fs) fs.el = strip.orig;
-  strip = null;
+// Where the strip goes for page j to show fitted and centred.
+function pageFit(V, j) {
+  const pg = V.pg;
+  const hj = pg.hs.get(j);
+  const s = Math.min(V.bw / pg.w, V.bh / hj);
+  return { s, x: (V.bw - pg.w * s) / 2, y: (V.bh - hj * s) / 2 - pageTop(pg, j) * s };
 }
 
-// Zoomed back out: the post becomes the page in the middle of the screen, shown fitted.
-function leaveStrip() {
-  const j = stripCentre();
-  dropStrip();
-  if (j === cur.i) {
-    fsAnimate(false);
-    fsLayout();
-    return;
-  }
-  const old = fs;
-  fs = null;
-  fsClear(old);
-  jump(j);
-  enterFull({ push: false });
+// Page j, shown fitted, becomes the open page: the strip is resized so that its scale is 1 again,
+// which leaves it looking the same.
+function pagesRebase(V, j) {
+  const pg = V.pg;
+  const k = V.s;
+  pg.w *= k;
+  for (const m of [pg.tops, pg.hs]) for (const [key, v] of m) m.set(key, v * k);
+  pg.imgs.get(pg.i)?.classList.remove('cur');
+  pg.imgs.get(j)?.classList.add('cur');
+  pg.i = j;
+  V.s = 1;
+  pagesLayout(V);
 }
+
+// A pan released while moving keeps going and slows down (any zoomed media, in a strip or not).
+let fling = null;
 
 function stopFling() {
   if (fling) cancelAnimationFrame(fling.raf);
   fling = null;
 }
 
-// A pan released while moving keeps going and slows down.
-function startFling(vx, vy) {
+function trackPan(t, x, y) {
+  t.vs = t.vs || [];
+  t.vs.push([performance.now(), x, y]);
+  if (t.vs.length > 5) t.vs.shift();
+}
+
+function startFling(V, t, apply) {
   stopFling();
+  const vs = t.vs || [];
+  if (vs.length < 2) return;
+  const [t0, x0, y0] = vs[0];
+  const [t1, x1, y1] = vs[vs.length - 1];
+  if (performance.now() - t1 > 80 || t1 <= t0) return;
+  let vx = (x1 - x0) / (t1 - t0);
+  let vy = (y1 - y0) / (t1 - t0);
   if (Math.hypot(vx, vy) < 0.3) return;
   let last = performance.now();
   const step = (now) => {
+    if (fling?.V !== V || (V !== fs && V !== zoom)) { fling = null; return; }
     const dt = Math.min(32, now - last);
     last = now;
-    fs.x += vx * dt;
-    fs.y += vy * dt;
-    const { x, y } = fs;
-    fsClamp();
-    if (fs.x !== x) vx = 0;
-    if (fs.y !== y) vy = 0;
-    fsApply();
-    stripExtend();
+    V.x += vx * dt;
+    V.y += vy * dt;
+    const { x, y } = V;
+    clampView(V);
+    if (V.x !== x) vx = 0;
+    if (V.y !== y) vy = 0;
+    apply();
     const k = Math.pow(0.995, dt);
     vx *= k;
     vy *= k;
     if (Math.hypot(vx, vy) < 0.02) { fling = null; return; }
     fling.raf = requestAnimationFrame(step);
   };
-  fling = { raf: requestAnimationFrame(step) };
+  fling = { V, raf: requestAnimationFrame(step) };
 }
-
 
 // Whether a zoomed media can't pan any further left (atLeft) or right (atRight).
 const panEdges = (x, w, s, width) => ({ atLeft: s <= 1.01 || x >= -0.5, atRight: s <= 1.01 || x <= width - w * s + 0.5 });
@@ -1054,9 +1081,10 @@ function enterFull({ from = null, grow = false, push = true } = {}) {
   return true;
 }
 
-// The media laid out to fit the full-height area, at scale 1, centred.
+// The media laid out to fit the full-height area, at scale 1, centred; on a pool page, in a strip
+// with the pages next to it (see makePages).
 function fsLayout() {
-  dropStrip();
+  fsDropPages(fs);
   const { p, box } = fs;
   fs.el = fsMedia(box);
   const W = p.files.original.width || 1;
@@ -1065,22 +1093,32 @@ function fsLayout() {
   const bh = box.clientHeight;
   const fit = Math.min(bw / W, bh / H);
   Object.assign(fs, { bw, bh, w: W * fit, h: H * fit, s: 1, x: (bw - W * fit) / 2, y: (bh - H * fit) / 2 });
-  fs.el.style.width = `${fs.w}px`;
-  fs.el.style.height = `${fs.h}px`;
+  const pool = fs.el.tagName === 'IMG' && !fs.el.classList.contains('vposter') ? poolRun(cur.i) : null;
+  if (pool != null) {
+    fs.orig = fs.el;
+    fs.orig.style.visibility = 'hidden';
+    fs.el = makePages(fs, cur.i, pool, h('img', { alt: '', src: fs.orig.currentSrc || fs.orig.src, draggable: 'false' }));
+    box.append(fs.el);
+  } else {
+    fs.el.style.width = `${fs.w}px`;
+    fs.el.style.height = `${fs.h}px`;
+  }
   fsApply();
 }
 
-function fsApply(dy = 0) {
-  fs.el.style.transform = `translate(${fs.x}px, ${fs.y + dy}px) scale(${fs.s})`;
+function fsDropPages(f) {
+  if (!f.pg) return;
+  f.pg.el.remove();
+  f.orig.style.visibility = '';
+  f.el = f.orig;
+  f.pg = null;
 }
 
-// Same rule as landscape full screen: a dimension smaller than the area is centred, a larger one
-// may not leave a gap at either edge.
-function fsClamp() {
-  const sw = fs.w * fs.s;
-  const sh = fs.h * fs.s;
-  fs.x = sw <= fs.bw ? (fs.bw - sw) / 2 : Math.min(0, Math.max(fs.bw - sw, fs.x));
-  fs.y = sh <= fs.bh ? (fs.bh - sh) / 2 : Math.min(0, Math.max(fs.bh - sh, fs.y));
+const fsShift = (hgt) => { if (ft) ft.y -= hgt * (ft.pinch ? ft.s : fs.s); };
+
+function fsApply(dy = 0) {
+  if (fs.pg && !dy) pagesExtend(fs, fsShift);
+  fs.el.style.transform = `translate(${fs.x}px, ${fs.y + dy}px) scale(${fs.s})`;
 }
 
 function fsLocal(x, y) {
@@ -1090,11 +1128,11 @@ function fsLocal(x, y) {
 
 // Puts the media where a pinch in the post left it (on-screen rect), then fixes black borders.
 function fsFrom({ left, top, width }) {
-  const s = width / fs.w;
+  const s = width / (fs.pg ? fs.pg.w : fs.w);
   if (s <= 1) return;
   const [x, y] = fsLocal(left, top);
-  Object.assign(fs, { s, x, y });
-  fsClamp();
+  Object.assign(fs, { s, x, y: y - (fs.pg ? pageTop(fs.pg) * s : 0) });
+  clampView(fs);
   fsApply();
 }
 
@@ -1104,7 +1142,8 @@ function fsAnimate(on) {
 
 // Still images switch to the original file for zooming.
 function fsSharpen() {
-  const { p, el } = fs;
+  const { p } = fs;
+  const el = fs.pg ? fs.pg.imgs.get(fs.pg.i) : fs.el;
   if (el.tagName !== 'IMG' || el.classList.contains('vposter') || ['gif', 'swf'].includes(p.files.meta.ext)) return;
   if (el.src === p.files.original.url) return;
   const full = new Image();
@@ -1114,10 +1153,11 @@ function fsSharpen() {
 
 // The open post's video player arrived after the state was entered: lay it out instead.
 function fsAdopt() {
-  if (fs && !strip && fsMedia(fs.box) !== fs.el) fsLayout();
+  if (fs && !fs.pg && fsMedia(fs.box) !== fs.el) fsLayout();
 }
 
 function fsClear(f, keepHeight = false) {
+  fsDropPages(f);
   Object.assign(f.el.style, { width: '', height: '', transform: '', transition: '' });
   f.box.classList.remove('full');
   f.box.style.transition = '';
@@ -1127,19 +1167,65 @@ function fsClear(f, keepHeight = false) {
   }
 }
 
+// Zooming out: back to the open page fitted, or, in a strip, to the page in the middle of the
+// screen, which then becomes the open post.
+function fsSettle() {
+  fsAnimate(true);
+  if (!fs.pg) {
+    fs.s = 1;
+    clampView(fs);
+    fsApply();
+    return;
+  }
+  const j = pagesCentre(fs);
+  Object.assign(fs, pageFit(fs, j));
+  fsApply();
+  const f = fs;
+  setTimeout(() => {
+    if (fs !== f || !f.pg || ft) return;
+    fsAnimate(false);
+    if (j !== f.pg.i) fsSwitch(j);
+  }, AREA_MS + 10);
+}
+
+// The strip moves into post j's own media area, which becomes the open post.
+function fsSwitch(j) {
+  const f = fs;
+  pagesRebase(f, j);
+  const old = { slide: f.slide, box: f.box, orig: f.orig };
+  jump(j);
+  const slide = cur.slide;
+  const box = slide.querySelector('.media');
+  const orig = fsMedia(box);
+  slide.scrollTop = 0;
+  slide.classList.add('full');
+  box.style.transition = 'none';
+  box.style.height = `${slide.clientHeight}px`;
+  box.classList.add('full');
+  if (orig) orig.style.visibility = 'hidden';
+  box.append(f.pg.el);
+  old.orig.style.visibility = '';
+  fsClear({ ...old, el: old.orig });
+  Object.assign(f, { p: cur.feed.posts[j], slide, box, orig, side: slide.clientWidth });
+  fsApply();
+}
+
 // Back to the post view: the media goes to its place in the square as the area shrinks.
 function exitFull({ animate = true, fromHistory = false } = {}) {
   const f = fs;
   if (!f) return;
-  dropStrip();
+  stopFling();
   fs = null;
   ft = null;
   if (animate) {
     const W = f.p.files.original.width || 1;
     const H = f.p.files.original.height || 1;
     const fit = Math.min(f.side / W, f.side / H);
+    const k = (W * fit) / (f.pg ? f.pg.w : f.w);
+    const top = f.pg ? pageTop(f.pg) * k : 0;
+    f.pg?.el.classList.remove('zoomed');
     f.el.style.transition = `transform ${AREA_MS}ms ease-out`;
-    f.el.style.transform = `translate(${(f.side - W * fit) / 2}px, ${(f.side - H * fit) / 2}px) scale(${(W * fit) / f.w})`;
+    f.el.style.transform = `translate(${(f.side - W * fit) / 2}px, ${(f.side - H * fit) / 2 - top}px) scale(${k})`;
     f.box.style.transition = `height ${AREA_MS}ms ease-out`;
     f.box.style.height = `${f.side}px`;
     setTimeout(() => fsClear(f), AREA_MS + 10);
@@ -1228,8 +1314,7 @@ function fsTouchStart(e) {
     if (e.target.closest('.vctl')) { ft = null; return; }
     ft = {
       pinch: false, sx: ts[0].clientX, sy: ts[0].clientY, x: fs.x, y: fs.y, t: Date.now(), moved: false, axis: null, dx: 0, dy: 0,
-      ...(strip ? { atLeft: false, atRight: false } : panEdges(fs.x, fs.w, fs.s, fs.bw)),
-      vs: [],
+      ...(fs.pg && fs.s > 1.01 ? { atLeft: false, atRight: false } : panEdges(fs.x, fs.w, fs.s, fs.bw)),
     };
     fsAnimate(false);
     for (const s of cur.near.values()) s.style.transition = 'none';
@@ -1246,9 +1331,8 @@ function fsTouchMove(e) {
     const lx = (ft.m[0] - ft.x) / ft.s;
     const ly = (ft.m[1] - ft.y) / ft.s;
     Object.assign(fs, { s, x: mx - lx * s, y: my - ly * s });
-    if (s >= 1) fsClamp();
+    if (s >= 1) clampView(fs, true);
     fsApply();
-    if (strip) stripExtend();
     return;
   }
   if (ft.pinch || ts.length !== 1) return;
@@ -1268,13 +1352,9 @@ function fsTouchMove(e) {
     if (ft.axis === 'pan') {
       fs.x = ft.x + dx;
       fs.y = ft.y + dy;
-      fsClamp();
+      clampView(fs);
       fsApply();
-      if (strip) {
-        ft.vs.push([performance.now(), ts[0].clientX, ts[0].clientY]);
-        if (ft.vs.length > 5) ft.vs.shift();
-        stripExtend();
-      }
+      trackPan(ft, ts[0].clientX, ts[0].clientY);
       return;
     }
   }
@@ -1306,24 +1386,11 @@ function fsTouchMove(e) {
 // Once the last finger of a pinch lifts: zoomed out well below the fitted size returns to the
 // post, slightly below springs back to the fitted size.
 function fsPinchDone() {
-  if (strip) {
-    const out = fs.s < 0.8;
-    if (fs.s <= 1.01) leaveStrip();
-    else {
-      fsClamp();
-      fsAnimate(true);
-      fsApply();
-      stripExtend();
-    }
-    if (out) exitFull();
-    return;
-  }
   if (fs.s < 0.8) { exitFull(); return; }
-  if (fs.s > 1.01) { enterStrip(); stripExtend(); }
-  if (fs.s < 1) {
-    fsAnimate(true);
-    fsLayout();
-  }
+  if (fs.s <= 1.01) { fsSettle(); return; }
+  clampView(fs);
+  fsAnimate(true);
+  fsApply();
 }
 
 function fsTouchEnd(e) {
@@ -1342,10 +1409,8 @@ function fsTouchEnd(e) {
   }
   ft = null;
   if (was.afterPinch && !was.axis) { fsPinchDone(); return; }
-  if (was.axis === 'pan' && strip && was.vs?.length >= 2) {
-    const [t0, x0, y0] = was.vs[0];
-    const [t1, x1, y1] = was.vs[was.vs.length - 1];
-    if (performance.now() - t1 < 80 && t1 > t0) startFling((x1 - x0) / (t1 - t0), (y1 - y0) / (t1 - t0));
+  if (was.axis === 'pan') {
+    startFling(fs, was, () => fsApply());
     return;
   }
   if (was.axis === 'x') {
@@ -1383,7 +1448,7 @@ function fsTouchEnd(e) {
     }
     return;
   }
-  if (!was.moved && Date.now() - was.t < 300 && (strip || fs.el.tagName === 'IMG')) {
+  if (!was.moved && Date.now() - was.t < 300 && (fs.pg || fs.el.tagName === 'IMG')) {
     const t = e.changedTouches[0];
     if (Date.now() - fs.lastTap < 320) {
       fs.lastTap = 0;
@@ -1396,19 +1461,14 @@ function fsTouchEnd(e) {
 
 // Double tap in full screen: zoom to DOUBLE_TAP_ZOOM at that point, or back to fit if zoomed.
 function fsDoubleTap(x, y) {
+  if (fs.s > 1.01) { fsSettle(); return; }
   const [px, py] = fsLocal(x, y);
-  const target = fs.s > 1.01 ? 1 : DOUBLE_TAP_ZOOM;
   const lx = (px - fs.x) / fs.s;
   const ly = (py - fs.y) / fs.s;
-  if (strip) { leaveStrip(); return; }
-  Object.assign(fs, { s: target, x: px - lx * target, y: py - ly * target });
-  fsClamp();
+  Object.assign(fs, { s: DOUBLE_TAP_ZOOM, x: px - lx * DOUBLE_TAP_ZOOM, y: py - ly * DOUBLE_TAP_ZOOM });
+  clampView(fs);
   fsAnimate(true);
   fsApply();
-  if (target > 1) {
-    enterStrip();
-    if (strip) setTimeout(() => { if (strip) stripExtend(); }, AREA_MS);
-  }
 }
 
 // Landscape full-screen view: pinch-zoom on images; when not zoomed, sideways swipes browse
@@ -1475,10 +1535,10 @@ function endExpand(commit) {
 // dimension that would show black borders is then adjusted (centred if smaller than the
 // screen, pushed to the edge if a gap is left).
 function zoomFrom({ left, top, width }) {
-  const s = width / zoom.w;
+  const s = width / (zoom.pg ? zoom.pg.w : zoom.w);
   if (s <= 1) return;
-  Object.assign(zoom, { s, x: left, y: top });
-  clampZoom();
+  Object.assign(zoom, { s, x: left, y: top - (zoom.pg ? pageTop(zoom.pg) * s : 0) });
+  clampView(zoom);
   applyZoom();
 }
 
@@ -1516,7 +1576,7 @@ function zoomShow(p, placeholder, auto = zoom?.auto ?? false, { play = true } = 
     if (f.meta.ext === 'gif') el.style.willChange = 'transform';
     if (!['gif', 'swf'].includes(f.meta.ext)) {
       const full = new Image();
-      full.onload = () => { if (zoom?.el === el) el.src = full.src; };
+      full.onload = () => { if (el.isConnected) el.src = full.src; };
       full.src = f.original.url;
     }
   }
@@ -1525,19 +1585,36 @@ function zoomShow(p, placeholder, auto = zoom?.auto ?? false, { play = true } = 
   if (ctl) zoomRoot.append(ctl.el);
   const home = cur?.feed.posts[cur.i] === p ? cur.slide.querySelector('.media') : null;
   if (home) home.style.visibility = 'hidden';
-  zoom = { p, el, video: isVideo(p), s: 1, lastTap: 0, auto, borrowed, ctl, home };
+  zoom = { p, el, img: el, video: isVideo(p), s: 1, lastTap: 0, auto, borrowed, ctl, home };
   zoomLayout();
   if (play && zoom.video && store.settings.autoplay) playVideo(el);
 }
 
 function zoomLayout() {
   if (!zoom) return;
+  stopFling();
+  if (zoom.pg) {
+    zoom.img.classList.remove('cur');
+    zoomRoot.append(zoom.img);
+    zoom.pg.el.remove();
+    zoom.pg = null;
+    zoom.el = zoom.img;
+    zoom.el.style.top = '';
+  }
   const W = zoom.p.files.original.width || 1;
   const H = zoom.p.files.original.height || 1;
-  const fit = Math.min(innerWidth / W, innerHeight / H);
-  Object.assign(zoom, { w: W * fit, h: H * fit, s: 1, x: (innerWidth - W * fit) / 2, y: (innerHeight - H * fit) / 2 });
-  zoom.el.style.width = `${zoom.w}px`;
-  zoom.el.style.height = `${zoom.h}px`;
+  const bw = innerWidth;
+  const bh = innerHeight;
+  const fit = Math.min(bw / W, bh / H);
+  Object.assign(zoom, { bw, bh, w: W * fit, h: H * fit, s: 1, x: (bw - W * fit) / 2, y: (bh - H * fit) / 2 });
+  const pool = !zoom.video && cur?.feed.posts[cur.i] === zoom.p ? poolRun(cur.i) : null;
+  if (pool != null) {
+    zoom.el = makePages(zoom, cur.i, pool, zoom.img);
+    zoomRoot.append(zoom.el);
+  } else {
+    zoom.el.style.width = `${zoom.w}px`;
+    zoom.el.style.height = `${zoom.h}px`;
+  }
   applyZoom();
 }
 
@@ -1566,17 +1643,11 @@ function zoomTransition(t) {
 function zoomNav(dir) {
   const ni = cur.i + dir;
   if (ni < 0 || ni >= cur.feed.posts.length) return false;
-  const keep = zoom.s > 1.01 && samePool(zoom.p, cur.feed.posts[ni]) ? zoom.s : null;
   zoom.ctl?.detach();
   zoom.ctl = null;
   returnBorrowed(false);
   go(dir, { now: true });
   zoomShow(cur.feed.posts[cur.i], undefined, undefined, { play: false });
-  if (keep) {
-    // Same zoom carried over, entering at the edge it comes in from (see fsCarry).
-    Object.assign(zoom, dir > 0 ? { s: keep, x: 0, y: 0 } : { s: keep, x: innerWidth - zoom.w * keep, y: innerHeight - zoom.h * keep });
-    clampZoom();
-  }
   const el = zoom.el;
   zoomTransition('none');
   applyZoom(0, dir * innerWidth);
@@ -1592,25 +1663,48 @@ function zoomNav(dir) {
 }
 
 function zoomDoubleTap(x, y) {
-  zoom.el.style.transition = 'transform .2s ease-out';
-  zoomAt(x, y, zoom.s > 1.01 ? 1 : DOUBLE_TAP_ZOOM);
+  if (zoom.s > 1.01) { zoomSettle(); return; }
+  zoomTransition('transform .2s ease-out');
+  zoomAt(x, y, DOUBLE_TAP_ZOOM);
   applyZoom();
-  setTimeout(() => { if (zoom) zoom.el.style.transition = ''; }, 220);
+  setTimeout(() => { if (zoom) zoomTransition(''); }, 220);
 }
 
-function clampZoom() {
+// Zooming out, as in portrait (fsSettle).
+function zoomSettle() {
   const z = zoom;
-  const vw = innerWidth;
-  const vh = innerHeight;
-  const sw = z.w * z.s;
-  const sh = z.h * z.s;
-  z.x = sw <= vw ? (vw - sw) / 2 : Math.min(0, Math.max(vw - sw, z.x));
-  z.y = sh <= vh ? (vh - sh) / 2 : Math.min(0, Math.max(vh - sh, z.y));
+  zoomTransition('transform .2s ease-out');
+  if (!z.pg) {
+    z.s = 1;
+    clampView(z);
+    applyZoom();
+    setTimeout(() => { if (zoom === z) zoomTransition(''); }, 220);
+    return;
+  }
+  const j = pagesCentre(z);
+  Object.assign(z, pageFit(z, j));
+  applyZoom();
+  setTimeout(() => {
+    if (zoom !== z || !z.pg || zt) return;
+    zoomTransition('');
+    if (j === z.pg.i) return;
+    pagesRebase(z, j);
+    if (z.home) z.home.style.visibility = '';
+    jump(j);
+    z.p = cur.feed.posts[j];
+    z.img = z.pg.imgs.get(j);
+    z.home = cur.slide.querySelector('.media');
+    if (z.home) z.home.style.visibility = 'hidden';
+    applyZoom();
+  }, 220);
 }
+
+const clampZoom = (free = false) => clampView(zoom, free);
 
 // The video's control bar moves with the media while it is dragged or slides in.
 function applyZoom(dragY = 0, dragX = 0) {
   const z = zoom;
+  if (z.pg && !dragX && !dragY) pagesExtend(z, (hgt) => { if (zt) zt.y -= hgt * (zt.pinch ? zt.s : z.s); });
   z.el.style.transform = `translate(${z.x + dragX}px, ${z.y + dragY}px) scale(${z.s})`;
   if (z.ctl) z.ctl.el.style.transform = dragX || dragY ? `translate(${dragX}px, ${Math.max(0, dragY)}px)` : '';
   zoomRoot.style.background = `rgba(0,0,0,${Math.max(0.3, 1 - Math.abs(dragY) / 400)})`;
@@ -1631,11 +1725,12 @@ const dist = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
 const mid = (a, b) => [(a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2];
 const single = (t) => ({
   pinch: false, sx: t.clientX, sy: t.clientY, x: zoom.x, y: zoom.y, t: Date.now(), moved: false, axis: null, dx: 0, dy: 0,
-  ...panEdges(zoom.x, zoom.w, zoom.s, innerWidth),
+  ...(zoom.pg && zoom.s > 1.01 ? { atLeft: false, atRight: false } : panEdges(zoom.x, zoom.w, zoom.s, innerWidth)),
 });
 
 
 zoomRoot.addEventListener('touchstart', (e) => {
+  stopFling();
   if (zoom) holdLayer(zoom.el, isGif(zoom.p));
   if (!zoom) { zt = null; return; }
   const ts = e.touches;
@@ -1659,7 +1754,7 @@ zoomRoot.addEventListener('touchmove', (e) => {
     zoom.s = s;
     zoom.x = mx - lx * s;
     zoom.y = my - ly * s;
-    clampZoom();
+    clampZoom(true);
     applyZoom();
   } else if (!zt.pinch && ts.length === 1) {
     const dx = ts[0].clientX - zt.sx;
@@ -1678,6 +1773,7 @@ zoomRoot.addEventListener('touchmove', (e) => {
         zoom.y = zt.y + dy;
         clampZoom();
         applyZoom();
+        trackPan(zt, ts[0].clientX, ts[0].clientY);
         return;
       }
     }
@@ -1706,6 +1802,20 @@ zoomRoot.addEventListener('touchend', (e) => {
     return;
   }
   zt = null;
+  if (was.pinch) {
+    if (zoom.s <= 1.01 && zoom.pg) zoomSettle();
+    else {
+      zoomTransition('transform .2s ease-out');
+      clampZoom();
+      applyZoom();
+      setTimeout(() => { if (zoom) zoomTransition(''); }, 220);
+    }
+    return;
+  }
+  if (was.axis === 'pan') {
+    startFling(zoom, was, () => applyZoom());
+    return;
+  }
   if (!was.pinch && was.axis === 'x') {
     const fast = Math.abs(was.dx) / (Date.now() - was.t) > 0.45 && Math.abs(was.dx) > 30;
     if ((Math.abs(was.dx) > innerWidth * 0.22 || fast) && zoomNav(was.dx < 0 ? 1 : -1)) return;
