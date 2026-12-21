@@ -460,7 +460,7 @@ onSettings((key) => {
   // Logged in or out: the Favorites tab appears or goes, and posts reload with the account's
   // favorites and votes.
   if (key === 'user') renderTabs();
-  if (['dailyOrder', 'period', 'safeMode', 'blacklist', 'user'].includes(key)) {
+  if (['dailyOrder', 'period', 'safeMode', 'blacklist', 'blacklistOff', 'user'].includes(key)) {
     daily.reload();
     resetResults();
     if (current?.s === 'results' || current?.s === 'favs') {

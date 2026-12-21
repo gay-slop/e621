@@ -124,7 +124,7 @@ export function settingsScreen() {
         field('Range', segmented('period', [['none', 'None'], ['day', 'Day'], ['week', 'Week'], ['month', 'Month']]), 'None shows all posts in one view; the others split them by date.'),
         field('Ratings', ratings, `Hidden ratings are rating: lines in the blacklist.${store.user ? ' Ratings, safe mode, blacklist and blacklist users are the settings of your e621 account.' : ''}`),
         field('Safe mode', segmented('safeMode', [[true, 'On'], [false, 'Off']]), 'Only posts rated safe.'),
-        field('Blacklist', bl, 'Same rules as on e621: all tags on a line must match; -tag excludes, ~tag means any of.'),
+        field('Blacklist', [segmented('blacklistOff', [[false, 'On'], [true, 'Off']]), bl], 'Same rules as on e621: all tags on a line must match; -tag excludes, ~tag means any of. Off lasts until the app is reopened; rating lines still apply.'),
         field('Blacklist users', segmented('blacklistUsers', [[true, 'On'], [false, 'Off']]), 'Also hides comments from users blacklisted with a user:name line.'),
         field('Grid thumbnails', segmented('thumbs', [['sample', 'Sharp'], ['preview', 'Small']])),
         field('Viewer images', segmented('full', [['sample', 'Sample'], ['original', 'Original']]), 'Tapping an image always opens the original.'),

@@ -313,6 +313,7 @@ h1.qbtn { background: none; font-size: 18px; }
   background: var(--panel);
   font-size: 16px;
 }
+.field .seg + textarea { margin-top: 10px; }
 .field textarea { font-family: ui-monospace, Menlo, monospace; font-size: 14px; }
 .note { margin: 6px 2px 0; font-size: 13px; }
 .login { display: flex; flex-direction: column; gap: 8px; }

@@ -140,7 +140,7 @@ function tokenMatches(post, tok) {
 // e621 blacklist semantics: a line hides a post when all its plain tags match,
 // none of its -tags match, and at least one of its ~tags matches (if it has any).
 export function blacklistFilter() {
-  const lines = blacklistLines();
+  const lines = blacklistLines().filter((l) => !store.settings.blacklistOff || (l.length === 1 && RATING_LINE.test(l[0])));
   const safeOnly = store.settings.safeMode;
   return (post) => !(safeOnly && post.rating !== 's') && !lines.some((line) => {
     const any = line.filter((t) => t.startsWith('~')).map((t) => t.slice(1));

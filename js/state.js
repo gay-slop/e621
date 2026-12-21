@@ -15,6 +15,7 @@ export const DEFAULTS = {
   full: 'sample',
   video: '720p',
   autoplay: true,
+  blacklistOff: false,
 };
 
 export const store = { settings: structuredClone(DEFAULTS), saved: [], recent: [], user: null };
@@ -38,6 +39,7 @@ export async function loadState(s = readState()) {
   }
   delete store.settings.order;
   delete store.settings.blacklistSynced;
+  store.settings.blacklistOff = false;
   if ((settings.v || 0) < 2) {
     store.settings.period = DEFAULTS.period;
     store.settings.dailyOrder = DEFAULTS.dailyOrder;
@@ -62,7 +64,8 @@ export function save() {
 }
 
 export function exportState() {
-  const { settings, saved, recent } = store;
+  const { blacklistOff, ...settings } = store.settings;
+  const { saved, recent } = store;
   return JSON.stringify({ settings, saved, recent });
 }
 

@@ -125,7 +125,8 @@ export class Feed {
       const n = this.posts.length;
       this.status.append(h('p', { class: 'muted' },
         n === 0 ? 'No posts' : `${n} posts`,
-        this.hidden ? ` · ${this.hidden} blacklisted` : ''));
+        this.hidden ? ` · ${this.hidden} blacklisted` : '',
+        store.settings.blacklistOff ? ' · blacklist off' : ''));
     }
   }
 
