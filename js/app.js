@@ -204,7 +204,13 @@ const scrollKey = (st) => `${tabOf(st)}:${st.s}:${st.q || ''}`;
 function apply(state, how = {}) {
   state = state || { s: 'daily' };
   syncZoom(state);
-  if (!state.v && viewerOpen()) closeViewer();
+  // The open post belongs to another screen (back from a post opened by a link): it closes,
+  // and the screen's own post reopens below.
+  if (viewerOpen() && (!state.v || (current && scrollKey(current) !== scrollKey(state)))) {
+    const { id, top } = viewerScroll();
+    postScroll.set(id, top);
+    closeViewer();
+  }
   showScreen(state, how);
   if (state.v && !viewerOpen()) reopenPost(state);
   // Leaving full screen after browsing in it: the post entry still names the earlier post.
@@ -276,7 +282,11 @@ function edgeLayers() {
   const st = nav.state();
   const prev = nav.previous();
   if (!st || !prev || st.z || zoomOpen()) return null;
-  if (st.v && viewerOpen()) return { top: $('#viewer'), under: null };
+  if (st.v && viewerOpen()) {
+    // A post opened by a link: the screen behind it is not where back leads, so it stays hidden.
+    const other = prev.v && scrollKey(prev) !== scrollKey(current);
+    return { top: $('#viewer'), under: null, hide: other ? screenFor(current) : null };
+  }
   const top = screenFor(current);
   const under = screenFor(prev);
   return top === under ? null : { top, under, prev };
@@ -284,8 +294,14 @@ function edgeLayers() {
 
 // When the previous entry had a post open, that post is opened underneath straight away (the
 // post view drawn below the sliding screen), and the tab bar fades out as the post comes in.
+let hiddenUnder = null;
+
 function beginEdge(e = edge) {
   const { top, under, prev } = e;
+  if (e.hide) {
+    hiddenUnder = e.hide;
+    hiddenUnder.style.visibility = 'hidden';
+  }
   if (under === search.el) search.show(prev.q || '', { focus: false });
   if (prev?.v && !viewerOpen()) {
     reopenPost(prev, { preview: true });
@@ -306,6 +322,10 @@ function beginEdge(e = edge) {
 }
 
 function resetEdge(top, under, went, post = false) {
+  if (hiddenUnder) {
+    hiddenUnder.style.visibility = '';
+    hiddenUnder = null;
+  }
   top.style.transition = '';
   top.style.transform = '';
   top.style.boxShadow = '';
@@ -450,7 +470,24 @@ function resetTab(t) {
   scroller(screenFor(root))?.scrollTo({ top: 0 });
 }
 
-viewerHooks({ search: runSearch });
+// A link to a single post (a parent, an only child, a post # link) opens that post directly,
+// once it has loaded; going back returns to the post the link was on.
+async function openSingle(id) {
+  const q = `id:${id}`;
+  const page = resultsPage(q);
+  if (!page.feed.posts.length) await page.feed.more();
+  const i = page.feed.posts.findIndex((p) => p.id === id);
+  go({ s: 'results', q });
+  if (i < 0) return;
+  openViewer(page.feed, i, { push: false });
+  nav.replace({ ...nav.state(), v: id });
+}
+
+viewerHooks({ search: (q) => {
+  const single = q.trim().match(/^id:(\d+)$/);
+  if (single) openSingle(Number(single[1]));
+  else runSearch(q);
+} });
 
 onSettings((key) => {
   if (key === 'saved') {

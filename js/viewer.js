@@ -711,7 +711,8 @@ function relations(p) {
   const chips = [];
   const r = p.relationships || {};
   if (r.parent_id) chips.push(h('a', { href: '#', class: 'chip', 'data-search': `id:${r.parent_id}` }, `Parent #${r.parent_id}`));
-  if (r.children?.length) chips.push(h('a', { href: '#', class: 'chip', 'data-search': `parent:${p.id} order:id_asc` }, `Children (${r.children.length})`));
+  if (r.children?.length === 1) chips.push(h('a', { href: '#', class: 'chip', 'data-search': `id:${r.children[0]}` }, `Child #${r.children[0]}`));
+  else if (r.children?.length) chips.push(h('a', { href: '#', class: 'chip', 'data-search': `parent:${p.id} order:id_asc` }, `Children (${r.children.length})`));
   for (const id of p.pools || []) chips.push(h('a', { href: '#', class: 'chip pool', 'data-pool': id, 'data-search': `pool:${id} order:id_asc` }, `Pool #${id}`));
   return chips.length ? h('div', { class: 'chips' }, chips) : null;
 }
