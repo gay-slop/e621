@@ -806,16 +806,17 @@ async function loadComments(slide, p, page) {
 // sideways for the next post, which opens in the same state.
 let fs = null; // { p, slide, box, el, side, bw, bh, w, h, s, x, y, lastTap }
 let ft = null; // the touch being followed in this state
-// Swiping to another post while zoomed carries the zoom over: the next media opens at the same
-// zoom, at the edge it comes in from (its left edge going forward, its right edge going back)
-// and at the same height.
-let fsCarry = null; // { s, y, dir }
+// Swiping to another post of the same pool while zoomed carries the zoom over: the next media
+// opens at the same zoom, at its top left corner going forward and its bottom right corner
+// going back.
+let fsCarry = null; // { s, dir }
 
 function carried(w, h, bw, bh) {
-  const { s, y, dir } = fsCarry;
-  const x = dir > 0 ? 0 : bw - w * s;
-  return { s, x, y };
+  const { s, dir } = fsCarry;
+  return dir > 0 ? { s, x: 0, y: 0 } : { s, x: bw - w * s, y: bh - h * s };
 }
+
+const samePool = (a, b) => !!a && !!b && (a.pools || []).some((id) => (b.pools || []).includes(id));
 
 // Whether a zoomed media can't pan any further left (atLeft) or right (atRight).
 const panEdges = (x, w, s, width) => ({ atLeft: s <= 1.01 || x >= -0.5, atRight: s <= 1.01 || x <= width - w * s + 0.5 });
@@ -991,7 +992,7 @@ function fsNeighbours(on) {
       s.scrollTop = 0;
       s.classList.add('full');
       box.style.height = `${s.clientHeight}px`;
-      if (fs.s > 1.01 && p && el) {
+      if (fs.s > 1.01 && p && el && samePool(fs.p, p)) {
         const bw = s.clientWidth;
         const bh = s.clientHeight;
         const fit = Math.min(bw / (p.files.original.width || 1), bh / (p.files.original.height || 1));
@@ -1000,7 +1001,7 @@ function fsNeighbours(on) {
         const sw = w * fs.s;
         const sh = h * fs.s;
         const x = sw <= bw ? (bw - sw) / 2 : j > cur.i ? 0 : bw - sw;
-        const y = sh <= bh ? (bh - sh) / 2 : Math.min(0, Math.max(bh - sh, fs.y));
+        const y = sh <= bh ? (bh - sh) / 2 : j > cur.i ? 0 : bh - sh;
         box.classList.add('full');
         el.style.width = `${w}px`;
         el.style.height = `${h}px`;
@@ -1031,7 +1032,7 @@ function fsNav(dir) {
   const ni = cur.i + dir;
   if (ni < 0 || ni >= cur.feed.posts.length) return false;
   fs = null;
-  fsCarry = old.s > 1.01 ? { s: old.s, y: old.y, dir } : null;
+  fsCarry = old.s > 1.01 && samePool(old.p, cur.feed.posts[ni]) ? { s: old.s, dir } : null;
   for (const j of [cur.i - 1, cur.i + 1]) if (j !== ni) fsNeighbourOff(j);
   const next = cur.near.get(ni);
   next.scrollTop = 0;
@@ -1383,7 +1384,7 @@ function zoomTransition(t) {
 function zoomNav(dir) {
   const ni = cur.i + dir;
   if (ni < 0 || ni >= cur.feed.posts.length) return false;
-  const keep = zoom.s > 1.01 ? { s: zoom.s, y: zoom.y } : null;
+  const keep = zoom.s > 1.01 && samePool(zoom.p, cur.feed.posts[ni]) ? zoom.s : null;
   zoom.ctl?.detach();
   zoom.ctl = null;
   returnBorrowed(false);
@@ -1391,7 +1392,7 @@ function zoomNav(dir) {
   zoomShow(cur.feed.posts[cur.i], undefined, undefined, { play: false });
   if (keep) {
     // Same zoom carried over, entering at the edge it comes in from (see fsCarry).
-    Object.assign(zoom, { s: keep.s, y: keep.y, x: dir > 0 ? 0 : innerWidth - zoom.w * keep.s });
+    Object.assign(zoom, dir > 0 ? { s: keep, x: 0, y: 0 } : { s: keep, x: innerWidth - zoom.w * keep, y: innerHeight - zoom.h * keep });
     clampZoom();
   }
   const el = zoom.el;
