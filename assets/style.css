@@ -393,6 +393,15 @@ h1.qbtn { background: none; font-size: 18px; }
 .stats { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 14px; margin: 8px 0; }
 .stat { display: inline-flex; align-items: center; gap: 4px; }
 .stat small { color: var(--muted); }
+.pill { display: inline-flex; align-items: center; height: 40px; border-radius: 20px; background: var(--panel2); font-size: 15px; }
+.vote-pill b { min-width: 2ch; text-align: center; }
+.rbtn { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 20px; color: var(--text); }
+.rbtn:active, .fav-pill:active { background: rgba(255, 255, 255, 0.1); }
+.rbtn.on { color: var(--accent); }
+.fav-pill { gap: 6px; padding: 0 16px 0 13px; color: var(--text); }
+.fav-pill.on { color: var(--fav); }
+.fav-pill.on svg, .rbtn.on svg { fill: currentColor; }
+.fav-pill b { color: var(--text); }
 .rating { padding: 1px 8px; border-radius: 8px; font-size: 12px; font-weight: 700; }
 .rating.r-s { background: #1d4a23; }
 .rating.r-q { background: #6b5d12; }

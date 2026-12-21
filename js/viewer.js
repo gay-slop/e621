@@ -644,37 +644,39 @@ function media(p) {
 }
 
 function bar(p) {
-  const actions = [];
-  if (store.user) {
-    const fav = h('button', { class: `ibtn${p.stats.is_favorited ? ' on fav' : ''}`, title: 'Favorite' }, icon('heart'));
-    fav.onclick = async () => {
-      const on = !p.stats.is_favorited;
-      try {
-        await e621.favorite(p.id, on);
-        p.stats.is_favorited = on;
-        p.stats.fav_count += on ? 1 : -1;
-        fav.classList.toggle('on', on);
-        fav.classList.toggle('fav', on);
-        toast(on ? 'Added to favorites' : 'Removed from favorites');
-      } catch (e) { toast(e.message); }
-    };
-    const vote = (score) => async () => {
-      try {
-        const r = await e621.vote(p.id, score);
-        p.stats.vote = r.our_score ?? (p.stats.vote === score ? 0 : score);
-        if (typeof r.score === 'number') p.stats.score.total = r.score;
-        up.classList.toggle('on', p.stats.vote > 0);
-        down.classList.toggle('on', p.stats.vote < 0);
-        const sc = cur?.slide.querySelector('.score-total');
-        if (sc) sc.textContent = num(p.stats.score.total);
-      } catch (e) { toast(e.message); }
-    };
-    const up = h('button', { class: `ibtn${p.stats.vote > 0 ? ' on' : ''}`, onclick: vote(1), title: 'Upvote' }, icon('up'));
-    const down = h('button', { class: `ibtn${p.stats.vote < 0 ? ' on' : ''}`, onclick: vote(-1), title: 'Downvote' }, icon('down'));
-    actions.push(up, down, fav);
-  }
-  actions.push(h('button', { class: 'ibtn', onclick: () => moreSheet(p), title: 'More' }, icon('more')));
-  return h('div', { class: 'title-actions' }, actions);
+  return h('div', { class: 'title-actions' },
+    h('button', { class: 'ibtn', onclick: () => moreSheet(p), title: 'More' }, icon('more')));
+}
+
+// Score with the vote buttons around it, and the favorite button with the favorite count.
+function reactions(p) {
+  const s = p.stats;
+  const score = h('b', null, num(s.score.total));
+  const vote = (value) => async () => {
+    try {
+      const r = await e621.vote(p.id, value);
+      s.vote = r.our_score ?? (s.vote === value ? 0 : value);
+      if (typeof r.score === 'number') s.score.total = r.score;
+      up.classList.toggle('on', s.vote > 0);
+      down.classList.toggle('on', s.vote < 0);
+      score.textContent = num(s.score.total);
+    } catch (e) { toast(e.message); }
+  };
+  const up = h('button', { class: `rbtn${s.vote > 0 ? ' on' : ''}`, onclick: vote(1), title: 'Upvote' }, icon('up', 'sm'));
+  const down = h('button', { class: `rbtn${s.vote < 0 ? ' on' : ''}`, onclick: vote(-1), title: 'Downvote' }, icon('down', 'sm'));
+  const favCount = h('b', null, num(s.fav_count));
+  const fav = h('button', { class: `pill fav-pill${s.is_favorited ? ' on' : ''}`, title: 'Favorite' }, icon('heart', 'sm'), favCount);
+  fav.onclick = async () => {
+    const on = !s.is_favorited;
+    try {
+      await e621.favorite(p.id, on);
+      s.is_favorited = on;
+      s.fav_count += on ? 1 : -1;
+      fav.classList.toggle('on', on);
+      favCount.textContent = num(s.fav_count);
+    } catch (e) { toast(e.message); }
+  };
+  return [h('span', { class: 'pill vote-pill' }, up, score, down), fav];
 }
 
 function moreSheet(p) {
@@ -699,11 +701,8 @@ function tagList(p) {
 }
 
 function stats(p) {
-  const s = p.stats;
   return h('div', { class: 'stats' },
-    h('span', { class: 'stat' }, icon('up', 'sm'), h('b', { class: 'score-total' }, num(s.score.total)),
-      h('small', null, ` +${num(s.score.up)} / ${num(s.score.down)}`)),
-    h('span', { class: 'stat' }, icon('heart', 'sm'), h('b', null, num(s.fav_count))),
+    reactions(p),
     h('span', { class: `rating r-${p.rating}` }, RATING[p.rating] || p.rating),
     h('span', { class: 'stat muted' }, when(p.created_at)));
 }
