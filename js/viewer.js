@@ -1108,7 +1108,13 @@ function fsLayout() {
 
 function fsDropPages(f) {
   if (!f.pg) return;
-  f.pg.el.remove();
+  const { el } = f.pg;
+  if (ft) {
+    // iOS sends the rest of a touch to the element it started on, and it only reaches the
+    // viewer while that element is in the page: the strip stays, hidden, until the finger lifts.
+    el.style.display = 'none';
+    for (const type of ['touchend', 'touchcancel']) f.box.addEventListener(type, () => el.remove(), { once: true });
+  } else el.remove();
   f.orig.style.visibility = '';
   f.el = f.orig;
   f.pg = null;
