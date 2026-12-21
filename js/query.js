@@ -74,8 +74,6 @@ export function dateLabel(end, period) {
   const days = PERIODS[period] || 1;
   const today = todayET();
   if (days === 1) {
-    if (end === today) return 'Today';
-    if (end === addDays(today, -1)) return 'Yesterday';
     return fmt(end, { weekday: 'short', day: 'numeric', month: 'short', year: end.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric' });
   }
   const start = addDays(end, 1 - days);
