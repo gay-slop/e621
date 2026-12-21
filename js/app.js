@@ -2,7 +2,7 @@ import { $, h, icon, toast, screenParts, scroller, pullToRefresh } from './util.
 import { store, loadState, onSettings, setSetting, addRecent, removeRecent, isSaved, toggleSaved } from './state.js';
 import { ORDERS, todayET, addDays, PERIODS, dateTag, dateLabel, allPosts, bakeOrder, orderOf, withOrder, stripOrder } from './query.js';
 import { Feed } from './feed.js';
-import { openViewer, closeViewer, viewerOpen, viewerHooks, viewerScroll, zoomOpen, closeZoom, syncZoom, endPreview } from './viewer.js';
+import { openViewer, openPending, pendingPost, closeViewer, viewerOpen, viewerHooks, viewerScroll, zoomOpen, closeZoom, syncZoom, endPreview } from './viewer.js';
 import { SearchScreen, orderSelect } from './search.js';
 import { settingsScreen } from './settings.js';
 import * as nav from './nav.js';
@@ -132,13 +132,13 @@ daySwipe(daily.body);
 // Search results, kept per query so going back restores the grid and scroll position.
 const results = new Map();
 
-function resultsPage(q, { raw = false, title } = {}) {
+function resultsPage(q, { raw = false, title, urgent = false } = {}) {
   const key = `${raw ? 'raw:' : ''}${q}`;
   let page = results.get(key);
   if (page) return page;
   const el = h('section', { class: 'screen', hidden: true });
   const star = h('button', { class: `ibtn${isSaved(q) ? ' on' : ''}`, title: 'Save search', onclick: () => star.classList.toggle('on', toggleSaved(q)) }, icon('star'));
-  const feed = new Feed(q, openPost, { raw });
+  const feed = new Feed(q, openPost, { raw, urgent });
   screenParts(el,
     h('header', { class: 'top bar' },
       title ? null : h('button', { class: 'ibtn', title: 'Back', onclick: back }, icon('left')),
@@ -474,13 +474,21 @@ function resetTab(t) {
 // once it has loaded; going back returns to the post the link was on.
 async function openSingle(id) {
   const q = `id:${id}`;
-  const page = resultsPage(q);
-  if (!page.feed.posts.length) await page.feed.more();
-  const i = page.feed.posts.findIndex((p) => p.id === id);
+  const page = resultsPage(q, { urgent: true });
   go({ s: 'results', q });
-  if (i < 0) return;
-  openViewer(page.feed, i, { push: false });
-  nav.replace({ ...nav.state(), v: id });
+  const open = () => {
+    const i = page.feed.posts.findIndex((p) => p.id === id);
+    if (i >= 0) openViewer(page.feed, i, { push: false });
+    return i >= 0;
+  };
+  if (open()) return;
+  openPending(id, page.feed.grid);
+  await page.feed.more();
+  if (pendingPost() !== id) return;
+  if (!open()) {
+    closeViewer();
+    nav.replace({ s: 'results', q, t: current.t });
+  }
 }
 
 viewerHooks({ search: (q) => {

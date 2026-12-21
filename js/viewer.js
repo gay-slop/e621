@@ -38,6 +38,14 @@ export function openViewer(feed, i, { push = true, scroll = 0, preview = false }
   autoFullScreen();
 }
 
+// A post opened by a link before its data has loaded: an empty post view with a spinner,
+// replaced by the post once it arrives.
+export function openPending(id, grid) {
+  openViewer({ posts: [{ id, pending: true }], grid, pending: true }, 0, { push: false });
+}
+
+export const pendingPost = () => (cur?.feed.pending ? cur.feed.posts[0].id : null);
+
 export const viewerScroll = () => (cur ? { id: cur.feed.posts[cur.i].id, top: cur.slide.scrollTop } : null);
 
 export function closeViewer() {
@@ -172,7 +180,7 @@ document.addEventListener('click', unlockPlayers, { capture: true });
 function arrangePlayers(withNeighbours) {
   const borrowed = zoom?.borrowed?.el;
   const want = [cur.i, cur.i + 1, cur.i - 1]
-    .filter((j) => cur.feed.posts[j] && isVideo(cur.feed.posts[j]) && cur.near.has(j));
+    .filter((j) => cur.feed.posts[j] && !cur.feed.pending && isVideo(cur.feed.posts[j]) && cur.near.has(j));
   const release = (j, v) => {
     pause(v);
     v.remove();
@@ -324,6 +332,7 @@ function shown({ later = false } = {}) {
 
 function settle() {
   const { feed, i, slide } = cur;
+  if (feed.pending) return;
   const p = feed.posts[i];
   if (!slide.dataset.extras) {
     slide.dataset.extras = '1';
@@ -727,6 +736,7 @@ function sources(p) {
 }
 
 function buildSlide(p) {
+  if (p.pending) return h('div', { class: 'slide', 'data-id': p.id }, h('div', { class: 'media pending' }, h('div', { class: 'spinner' })));
   const artists = (p.tags.artist || []).filter((a) => !['sound_warning', 'conditional_dnp', 'unknown_artist', 'epilepsy_warning'].includes(a));
   const desc = p.description?.trim();
   return h('div', { class: 'slide', 'data-id': p.id },
@@ -1566,7 +1576,7 @@ document.addEventListener('keydown', (e) => {
 const landscape = matchMedia('(orientation: landscape)');
 
 function autoFullScreen() {
-  if (!cur || zoom || !landscape.matches) return;
+  if (!cur || cur.feed.pending || zoom || !landscape.matches) return;
   openZoom(cur.feed.posts[cur.i], undefined, true);
 }
 

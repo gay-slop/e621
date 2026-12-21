@@ -25,7 +25,8 @@ function thumbUrl(p) {
 export class Feed {
   // userQuery is what the user sees and extends ("add tag" from the viewer);
   // the tags sent to e621 also carry the order and rating settings.
-  constructor(userQuery, onOpen, { raw = false, order = store.settings.searchOrder } = {}) {
+  constructor(userQuery, onOpen, { raw = false, order = store.settings.searchOrder, urgent = false } = {}) {
+    this.urgent = urgent;
     this.userQuery = userQuery;
     this.order = order;
     this.tags = raw ? userQuery : finalTags(userQuery, order);
@@ -84,7 +85,7 @@ export class Feed {
     this.error = null;
     this.renderStatus(true);
     try {
-      const list = await e621.posts(this.tags, this.page + 1, LIMIT);
+      const list = await e621.posts(this.tags, this.page + 1, LIMIT, { urgent: this.urgent });
       this.page += 1;
       if (list.length < LIMIT || this.page >= 750) this.done = true;
       for (const p of list) {

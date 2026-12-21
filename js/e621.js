@@ -127,13 +127,13 @@ export function logout() {
   localStorage.removeItem(AUTH_KEY);
 }
 
-export async function posts(tags, page = 1, limit = 60) {
-  const list = await get('/posts.json', {
+export async function posts(tags, page = 1, limit = 60, { urgent = false } = {}) {
+  const list = await send('GET', '/posts.json', { urgent, query: {
     tags,
     page: Math.min(Math.max(page, 1), 750),
     limit: Math.min(Math.max(limit, 1), 320),
     mode: 'extended',
-  });
+  } });
   return Array.isArray(list) ? list.map(fixFiles) : list;
 }
 
