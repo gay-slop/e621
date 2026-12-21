@@ -1,7 +1,6 @@
 import { $, h, icon, num, pretty, when, sheet, toast } from './util.js';
 import * as e621 from './e621.js';
 import { store } from './state.js';
-import { blacklistedUsers } from './query.js';
 import { dtext, plain } from './dtext.js';
 import { isVideo } from './feed.js';
 import * as nav from './nav.js';
@@ -769,11 +768,9 @@ async function loadComments(slide, p, page) {
   list.append(spin);
   try {
     const comments = await e621.comments(p.id, page);
-    const hiddenUsers = blacklistedUsers();
     spin.remove();
     for (const c of comments) {
       if (c.is_hidden) continue;
-      if (store.settings.blacklistUsers && hiddenUsers.has((c.creator_name || '').toLowerCase())) continue;
       list.append(h('article', { class: 'comment' },
         h('header', null,
           h('b', null, c.creator_name),

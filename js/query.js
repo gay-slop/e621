@@ -108,11 +108,6 @@ export function withRatingHidden(text, r, hide) {
   return lines.map((l) => l.trimEnd()).filter((l, i, all) => l || i < all.length - 1).join('\n').trim();
 }
 
-// Blacklisted user names (lines that are just user:name), for hiding their comments.
-export function blacklistedUsers() {
-  return new Set(blacklistLines().filter((l) => l.length === 1 && l[0].startsWith('user:')).map((l) => l[0].slice(5)));
-}
-
 function blacklistLines() {
   return store.settings.blacklist
     .split('\n')

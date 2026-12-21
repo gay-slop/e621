@@ -18,8 +18,8 @@ function segmented(key, options) {
   return wrap;
 }
 
-function field(label, control, note) {
-  return h('div', { class: 'field' }, h('label', null, label), control, note ? h('p', { class: 'muted note' }, note) : null);
+function field(label, control) {
+  return h('div', { class: 'field' }, h('label', null, label), control);
 }
 
 // Logging in: e621's API takes an API key (created on the account page) instead of the password.
@@ -119,22 +119,21 @@ export function settingsScreen() {
       h('header', { class: 'top' }, h('h1', null, 'Settings')),
       h('div', { class: 'form' },
         field('Daily order', orderPicker('dailyOrder')),
-        field('Search order', orderPicker('searchOrder'), 'Added as an order: tag to new searches, so saved and recent searches keep it.'),
-        field('Range', segmented('period', [['none', 'None'], ['day', 'Day'], ['week', 'Week'], ['month', 'Month']]), 'None shows all posts in one view; the others split them by date.'),
-        field('Ratings', ratings, `Hidden ratings are rating: lines in the blacklist.${store.user ? ' Ratings, blacklist and blacklist users are the settings of your e621 account.' : ''}`),
-        field('Blacklist', [segmented('blacklistOff', [[false, 'On'], [true, 'Off']]), bl], 'Same rules as on e621: all tags on a line must match; -tag excludes, ~tag means any of. Off lasts until the app is reopened; rating lines still apply.'),
-        field('Blacklist users', segmented('blacklistUsers', [[true, 'On'], [false, 'Off']]), 'Also hides comments from users blacklisted with a user:name line.'),
+        field('Search order', orderPicker('searchOrder')),
+        field('Range', segmented('period', [['none', 'None'], ['day', 'Day'], ['week', 'Week'], ['month', 'Month']])),
+        field('Ratings', ratings),
+        field('Blacklist', [segmented('blacklistOff', [[false, 'On'], [true, 'Off']]), bl]),
         field('Grid thumbnails', segmented('thumbs', [['sample', 'Sharp'], ['preview', 'Small']])),
-        field('Viewer images', segmented('full', [['sample', 'Sample'], ['original', 'Original']]), 'Tapping an image always opens the original.'),
+        field('Viewer images', segmented('full', [['sample', 'Sample'], ['original', 'Original']])),
         field('Video quality', segmented('video', [['480p', '480p'], ['720p', '720p'], ['original', 'Original']])),
-        field('Autoplay videos', segmented('autoplay', [[true, 'On'], [false, 'Off']]), 'Videos always play with sound; use the phone\'s volume to make them quiet.'),
+        field('Autoplay videos', segmented('autoplay', [[true, 'On'], [false, 'Off']])),
         field('Backup', backup()),
         h('div', { class: 'field' }, h('label', null, 'Account'), account)));
   };
   onSettings((k) => {
     if (el.hidden) return;
     // A blacklist that came from e621 is shown, unless it is being typed in right now.
-    if (['user', 'blacklistUsers'].includes(k) || (k === 'blacklist' && document.activeElement !== el.querySelector('textarea'))) render();
+    if (k === 'user' || (k === 'blacklist' && document.activeElement !== el.querySelector('textarea'))) render();
   });
   return { el, render };
 }

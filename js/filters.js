@@ -1,4 +1,4 @@
-// When logged in, the filters are the e621 account's: blacklist and "blacklist users".
+// When logged in, the filters are the e621 account's: blacklist.
 // They are loaded from e621 when the app starts, comes back to the foreground or opens
 // Settings, and edits are saved straight to the account. The settings keep the last copy so
 // posts are filtered before e621 answers. Logged out, the filters only live in the app.
@@ -7,7 +7,7 @@ import { toast } from './util.js';
 import { store, setSetting, onSettings } from './state.js';
 import * as e621 from './e621.js';
 
-export const FILTER_KEYS = ['blacklist', 'blacklistUsers'];
+export const FILTER_KEYS = ['blacklist'];
 
 const norm = (text) => [...new Set((text || '').split('\n').map((l) => l.trim()).filter(Boolean))].join('\n');
 

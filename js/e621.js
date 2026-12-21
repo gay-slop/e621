@@ -210,11 +210,10 @@ export async function filters() {
   const me = await get(`/users/${await userId()}.json`);
   return {
     blacklist: me?.blacklisted_tags || '',
-    blacklistUsers: !!me?.blacklist_users,
   };
 }
 
-const FILTER_FIELDS = { blacklist: 'blacklisted_tags', blacklistUsers: 'blacklist_users' };
+const FILTER_FIELDS = { blacklist: 'blacklisted_tags' };
 
 export async function setFilters(changes) {
   const form = {};
