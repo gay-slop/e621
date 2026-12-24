@@ -1,44 +1,38 @@
-// The app keeps its own history instead of the browser's: the browser stays on a single
-// entry, so the iOS back gesture has nothing to go back to and does nothing (the app has its
-// own edge swipe instead). Each tab has its own trail of entries (screens, open posts, full
-// screen); state() is the current entry of the current tab. Going back is reported to the
-// listener set with onPop, a moment later, like the browser's popstate.
+// The trail of each tab: screens, open posts and full screen are all entries in it (see
+// phone-ui/history.js). state() is the current entry of the current tab. Going back is reported
+// to the listener set with onPop, a moment later, like the browser's popstate.
+import { tabHistory } from '../phone-ui/history.js';
 
-const trails = {};
-let tab = null;
+export const ROOTS = { daily: { s: 'daily' }, search: { s: 'search' }, favs: { s: 'favs' }, settings: { s: 'settings' } };
+export const history = tabHistory(Object.fromEntries(Object.entries(ROOTS).map(([t, st]) => [t, [{ ...st, t }]])));
 let listener = () => {};
 
-const trailOf = (t) => (trails[t] ||= []);
-
 export const onPop = (fn) => { listener = fn; };
-export const state = () => (tab ? trailOf(tab).at(-1) : null) || null;
-export const previous = () => (tab ? trailOf(tab).at(-2) : null) || null;
-export const index = () => (tab ? Math.max(0, trailOf(tab).length - 1) : 0);
-export const trail = (t) => trailOf(t).slice();
+export const state = () => history.current;
+export const previous = () => history.previous || null;
+export const index = () => history.depth;
+export const trail = (t) => history.trail(t);
+
+const enter = (t) => { if (t !== history.tab) history.select(t); };
 
 export function push(st) {
-  tab = st.t;
-  trailOf(tab).push({ ...st });
+  enter(st.t);
+  history.push({ ...st });
 }
 
 export function replace(st) {
-  tab = st.t;
-  const tr = trailOf(tab);
-  if (tr.length) tr[tr.length - 1] = { ...st };
-  else tr.push({ ...st });
+  enter(st.t);
+  history.replace({ ...st });
 }
 
 export function back(n = 1) {
-  const tr = trailOf(tab);
-  if (tr.length <= 1) return false;
-  tr.length = Math.max(1, tr.length - n);
+  if (!history.pop(n)) return false;
   setTimeout(() => listener(state()), 0);
   return true;
 }
 
 // Switches to tab t with the given trail (full-screen entries are dropped).
 export function rebuild(t, states) {
-  trails[t] = states.filter((s) => !s.z).map((s) => ({ ...s, t }));
-  tab = t;
-  return Promise.resolve();
+  history.reset(t, states.filter((s) => !s.z).map((s) => ({ ...s, t })));
+  enter(t);
 }

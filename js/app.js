@@ -6,17 +6,19 @@ import { openViewer, openPending, pendingPost, closeViewer, viewerOpen, viewerHo
 import { SearchScreen, orderSelect } from './search.js';
 import { settingsScreen } from './settings.js';
 import * as nav from './nav.js';
+import { ROOTS } from './nav.js';
+import { backGesture } from '../phone-ui/back.js';
+import { shell } from '../phone-ui/shell.js';
+import { tabBar } from '../phone-ui/tabs.js';
 import { loadFilters } from './filters.js';
 import { loadSaved } from './saved.js';
 
 const main = $('#screens');
-const tabs = $('#tabs');
 const scrollPos = new Map();
 let current = null; // { s, q, t }
 
 // Each tab remembers its trail of screens (see nav.js), and screens opened from a tab (a
 // tag search, the search screen) stay in that tab. Tapping the active tab again resets it.
-const ROOTS = { daily: { s: 'daily' }, search: { s: 'search' }, favs: { s: 'favs' }, settings: { s: 'settings' } };
 const tabOf = (st) => st.t || (st.s === 'results' ? 'search' : st.s);
 
 const openPost = (feed, i) => openViewer(feed, i);
@@ -30,7 +32,7 @@ const runSearch = (q, order) => {
 
 // The history only holds the current tab's trail, so back (arrow or gesture) stays in it.
 function back() {
-  slideBack();
+  if (!pages.back()) nav.back();
 }
 
 // Daily: posts from one day (or week/month) in the chosen order.
@@ -258,6 +260,7 @@ function updateBack() {
 
 // Opens a screen in the current tab: a new entry in its trail, or (push: false) in place.
 function go(state, { push = true } = {}) {
+  pages.finish();
   state = { s: state.s, q: state.q, t: current?.t || tabOf(state) };
   if (zoomOpen()) closeZoom();
   if (viewerOpen()) {
@@ -272,184 +275,93 @@ function go(state, { push = true } = {}) {
 
 nav.onPop((state) => apply(state, { back: true }));
 
-// Edge swipe back (the iOS one is disabled, see nav.js): a swipe starting at the left edge
-// drags the current screen, or the open post, to the right and shows the previous screen of
-// the tab underneath; past a third of the width (or quickly) it goes back. The tab bar stays.
-const EDGE = 22;
-let edge = null;
-
-function edgeLayers() {
+// Going back slides the current screen, or the open post, away and shows the previous screen of
+// the tab underneath, dragged by a finger or after a tap on the back arrow.
+function backLayers() {
   const st = nav.state();
   const prev = nav.previous();
-  if (!st || !prev || st.z || zoomOpen()) return null;
+  if (!prev || st.z || zoomOpen()) return null;
   if (st.v && viewerOpen()) {
     // A post opened by a link: the screen behind it is not where back leads, so it stays hidden.
     const other = prev.v && scrollKey(prev) !== scrollKey(current);
-    return { top: $('#viewer'), under: null, hide: other ? screenFor(current) : null };
+    return other ? { over: $('#viewer'), covered: screenFor(current) } : { over: $('#viewer'), under: screenFor(current) };
   }
-  const top = screenFor(current);
+  const over = screenFor(current);
   const under = screenFor(prev);
-  return top === under ? null : { top, under, prev };
+  return over === under ? null : { over, under, prev, shown: under };
 }
 
-// When the previous entry had a post open, that post is opened underneath straight away (the
-// post view drawn below the sliding screen), and the tab bar fades out as the post comes in.
-let hiddenUnder = null;
-
-function beginEdge(e = edge) {
-  const { top, under, prev } = e;
-  if (e.hide) {
-    hiddenUnder = e.hide;
-    hiddenUnder.style.visibility = 'hidden';
-  }
-  if (under === search.el) search.show(prev.q || '', { focus: false });
-  if (prev?.v && !viewerOpen()) {
-    reopenPost(prev, { preview: true });
-    if (viewerOpen()) {
-      e.post = true;
-      $('#viewer').style.zIndex = '-1';
+const pages = backGesture({
+  stage: main,
+  history: nav.history,
+  allowed: () => !!backLayers(),
+  begin() {
+    const layers = backLayers();
+    if (!layers) return null;
+    const { covered, prev, shown } = layers;
+    if (covered) covered.style.visibility = 'hidden';
+    if (shown === search.el) search.show(prev.q || '', { focus: false });
+    // When the previous entry had a post open, that post is opened underneath straight away,
+    // drawn below the sliding screen, and the tab bar fades out as the post comes in.
+    if (prev?.v && !viewerOpen()) {
+      reopenPost(prev, { preview: true });
+      if (viewerOpen()) {
+        $('#viewer').style.zIndex = '-1';
+        return { over: layers.over, under: $('#viewer'), fade: $('#tabs'), post: true };
+      }
     }
-  }
-  if (under && !e.post) {
-    under.hidden = false;
-    under.style.zIndex = '1';
-    const sc = scroller(under);
-    if (sc) sc.scrollTop = scrollPos.get(scrollKey(prev)) || 0;
-  }
-  if (top !== $('#viewer')) top.style.zIndex = '2';
-  top.style.transition = 'none';
-  top.style.boxShadow = '-12px 0 30px rgba(0, 0, 0, 0.7)';
-}
-
-function resetEdge(top, under, went, post = false) {
-  if (hiddenUnder) {
-    hiddenUnder.style.visibility = '';
-    hiddenUnder = null;
-  }
-  top.style.transition = '';
-  top.style.transform = '';
-  top.style.boxShadow = '';
-  top.style.zIndex = '';
-  tabs.style.transition = '';
-  tabs.style.opacity = '';
-  if (post) {
-    $('#viewer').style.zIndex = '';
-    if (went) endPreview();
-    else closeViewer();
-  }
-  if (under) {
-    under.style.zIndex = '';
-    if (!went) under.hidden = true;
-  }
-}
-
-// The back arrow plays the same slide-out, then goes back.
-function slideBack() {
-  const layers = edgeLayers();
-  if (!layers || edge) { nav.back(); return; }
-  const { top, under } = layers;
-  beginEdge(layers);
-  top.getBoundingClientRect();
-  top.style.transition = 'transform .25s ease-out';
-  top.style.transform = `translateX(${innerWidth}px)`;
-  if (layers.post) {
-    tabs.style.transition = 'opacity .25s ease-out';
-    tabs.style.opacity = '0';
-  }
-  setTimeout(() => {
-    nav.back();
-    setTimeout(() => resetEdge(top, under, true, layers.post), 30);
-  }, 250);
-}
-
-// On the search screen and search results, nothing else uses sideways swipes, so a rightward
-// swipe starting anywhere goes back too (not on the text field or its suggestions). Such a
-// touch is only taken over once it turns out to be a rightward swipe, so scrolling and
-// pull-to-refresh keep working.
-const swipeAnywhere = (target) => !viewerOpen() && ['search', 'results'].includes(current?.s)
-  && !target.closest('input, textarea, select, .ac');
-
-document.addEventListener('touchstart', (e) => {
-  if (e.touches.length !== 1 || e.target.closest('#tabs')) return;
-  const t = e.touches[0];
-  const anywhere = t.clientX > EDGE;
-  if (anywhere && !swipeAnywhere(e.target)) return;
-  const layers = edgeLayers();
-  if (!layers) return;
-  if (!anywhere) e.stopPropagation();
-  edge = { ...layers, x: t.clientX, y: t.clientY, t: Date.now(), axis: null, dx: 0, anywhere };
-}, { capture: true, passive: true });
-
-document.addEventListener('touchmove', (e) => {
-  if (!edge) return;
-  const t = e.touches[0];
-  const dx = t.clientX - edge.x;
-  const dy = t.clientY - edge.y;
-  if (!edge.axis) {
-    if (Math.abs(dx) < 6 && Math.abs(dy) < 6) {
-      if (!edge.anywhere) e.stopPropagation();
-      return;
+    if (shown) {
+      shown.hidden = false;
+      const sc = scroller(shown);
+      if (sc) sc.scrollTop = scrollPos.get(scrollKey(prev)) || 0;
     }
-    edge.axis = dx > Math.abs(dy) ? 'x' : 'y';
-    if (edge.anywhere && edge.axis !== 'x') { edge = null; return; }
-    if (edge.axis === 'x') beginEdge();
-  }
-  e.stopPropagation();
-  if (edge.axis !== 'x') return;
-  if (e.cancelable) e.preventDefault();
-  edge.dx = Math.max(0, dx);
-  edge.top.style.transform = `translateX(${edge.dx}px)`;
-  if (edge.post) tabs.style.opacity = String(Math.max(0, 1 - edge.dx / innerWidth));
-}, { capture: true, passive: false });
-
-const endEdge = (e) => {
-  if (!edge) return;
-  if (edge.anywhere && edge.axis !== 'x') { edge = null; return; }
-  e.stopPropagation();
-  const { top, under, axis, dx, t, post } = edge;
-  edge = null;
-  if (axis !== 'x') return;
-  const fast = dx / (Date.now() - t) > 0.5 && dx > 40;
-  top.style.transition = 'transform .2s ease-out';
-  if (post) tabs.style.transition = 'opacity .2s ease-out';
-  if (e.type === 'touchend' && (dx > innerWidth / 3 || fast)) {
-    top.style.transform = `translateX(${innerWidth}px)`;
-    if (post) tabs.style.opacity = '0';
-    setTimeout(() => {
-      nav.back();
-      setTimeout(() => resetEdge(top, under, true, post), 30);
-    }, 200);
-  } else {
-    top.style.transform = '';
-    if (post) tabs.style.opacity = '';
-    setTimeout(() => resetEdge(top, under, false, post), 210);
-  }
-};
-document.addEventListener('touchend', endEdge, { capture: true });
-document.addEventListener('touchcancel', endEdge, { capture: true });
+    return layers;
+  },
+  end({ covered, shown, post }, went) {
+    if (went) apply(nav.state(), { back: true });
+    if (covered) covered.style.visibility = '';
+    if (post) {
+      $('#viewer').style.zIndex = '';
+      if (went) endPreview();
+      else closeViewer();
+    }
+    if (shown && !went) shown.hidden = true;
+  },
+  // On the search screen and search results, nothing else uses sideways swipes, so a rightward
+  // swipe starting anywhere goes back too (not on the text field or its suggestions).
+  starts(e) {
+    if (e.target.closest('#tabs')) return false;
+    return (!viewerOpen() && ['search', 'results'].includes(current?.s) && !e.target.closest('input, textarea, select, .ac')) || undefined;
+  },
+});
 
 // Shows another tab with its remembered trail: the history is rebuilt from it, so back
 // moves through that tab's screens and posts.
 // Synchronous, so a tab tap that shows the search screen can still open the keyboard.
 function switchTab(t, states) {
+  pages.finish();
   if (zoomOpen()) closeZoom();
   if (viewerOpen()) closeViewer();
-  const tr = states || nav.trail(t).filter(Boolean);
-  nav.rebuild(t, tr.length ? tr : [{ ...ROOTS[t], t }]);
+  nav.rebuild(t, states || nav.trail(t));
   apply(nav.state());
 }
 
+let tabBarShown = null;
+const tabs = tabBar($('#tabs'), [], (t) => {
+  if (t === current?.t) resetTab(t);
+  else switchTab(t);
+});
+
 function renderTabs() {
-  const items = [['daily', 'grid', 'Posts'], ['search', 'search', 'Search']];
-  if (store.user) items.push(['favs', 'heart', 'Favorites']);
-  items.push(['settings', 'gear', 'Settings']);
-  tabs.replaceChildren(...items.map(([t, ic, label]) => h('button', {
-    class: current?.t === t ? 'on' : '',
-    onclick: () => {
-      if (t === current?.t) resetTab(t);
-      else switchTab(t);
-    },
-  }, icon(ic), h('span', null, label))));
+  const favs = !!store.user;
+  if (tabBarShown !== favs) {
+    tabBarShown = favs;
+    const items = [['daily', 'grid', 'Posts'], ['search', 'search', 'Search']];
+    if (favs) items.push(['favs', 'heart', 'Favorites']);
+    items.push(['settings', 'gear', 'Settings']);
+    tabs.fill(items.map(([id, ic, label]) => ({ id, label, icon: icon(ic) })));
+  }
+  tabs.select(current?.t);
 }
 
 // Back to the tab's first screen, reloaded: Posts shows today's or all posts again from the
@@ -519,26 +431,7 @@ onSettings((key) => {
   }
 });
 
-// After the phone turns, iOS can leave the page shifted inside the app, so touches land below
-// what is drawn. Put it back a few times while the rotation settles, and make iOS lay the page
-// out again once. Only on rotation: resetting on every scroll or resize fought with the
-// keyboard (the suggestion list shook).
-function unshift() {
-  if (window.scrollX || window.scrollY) window.scrollTo(0, 0);
-  if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
-}
-
-function afterRotate() {
-  [0, 100, 300, 600, 1000].forEach((ms) => setTimeout(unshift, ms));
-  setTimeout(() => {
-    document.body.style.display = 'none';
-    document.body.getBoundingClientRect();
-    document.body.style.display = '';
-    unshift();
-  }, 350);
-}
-matchMedia('(orientation: portrait)').addEventListener('change', afterRotate);
-window.addEventListener('orientationchange', afterRotate);
+shell();
 
 // The suggestion list fits above the on-screen keyboard: --vvh is the height left visible.
 const fitKeyboard = () => document.documentElement.style.setProperty('--vvh', `${window.visualViewport?.height || innerHeight}px`);
@@ -558,7 +451,6 @@ async function start() {
     daily.body.replaceChildren(f.el);
     f.observe();
   });
-  await nav.rebuild('daily', [{ s: 'daily', t: 'daily' }]);
   apply(nav.state());
 }
 

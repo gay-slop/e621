@@ -1,0 +1,10 @@
+/* The page itself never scrolls. An opaque background and the black status bar of the head tags
+   keep iOS from drawing its blur at the top. */
+html, body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: var(--bg);
+}
+body { position: fixed; inset: 0; }
