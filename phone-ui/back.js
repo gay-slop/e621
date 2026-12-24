@@ -2,18 +2,11 @@
 // more slowly underneath, and letting go finishes or springs back depending on distance and speed.
 // The history is the app's (see history.js) and so are the pages; this moves them.
 
+import { dragsItself, trail } from './drags.js';
+
 const SLIDE = 320;
 const EDGE = 28;
 const PARALLAX = 30;
-
-/** Whether something under the finger has its own use for a drag to the right. */
-function dragsItself(target) {
-  if (target.closest('input[type=range], select, audio, video, .ui-tabs, .ui-raised, [data-no-back]')) return true;
-  const field = target.closest('input, textarea, [contenteditable]');
-  if (field && field === document.activeElement) return true;
-  for (let el = target; el; el = el.parentElement) if (el.scrollLeft > 0) return true;
-  return false;
-}
 
 /**
  * `stage`: the element the pages fill.
@@ -24,7 +17,7 @@ function dragsItself(target) {
  * `end(pages, went)`: the slide is over; removes or hides the page that is not needed.
  * `anywhere`: true, or a function of the touch, to let a swipe start anywhere and not only at the left edge.
  *   Things that are dragged sideways themselves keep their drags: sliders, the field being typed in, a row
- *   that is scrolled away from its start, the tabs, and whatever has the attribute `data-no-back`.
+ *   that can still scroll that way, the tabs, and whatever has the attribute `data-no-back`.
  * `starts(e)`: optional; false forbids a swipe that starts with this touch, also at the edge.
  */
 export function backGesture({ stage, history, allowed = () => true, begin, end, anywhere = false, starts = () => true }) {
@@ -101,8 +94,8 @@ export function backGesture({ stage, history, allowed = () => true, begin, end, 
     const t = e.touches[0];
     const edge = t.clientX < EDGE;
     if (!edge && !(typeof anywhere === 'function' ? anywhere(e) : anywhere)) return;
-    if ((!edge && dragsItself(e.target)) || starts(e) === false || !canGoBack()) return;
-    swipe = { x: t.clientX, y: t.clientY, trail: [], edge };
+    if ((!edge && dragsItself(e.target, 1, '[data-no-back]')) || starts(e) === false || !canGoBack()) return;
+    swipe = { x: t.clientX, y: t.clientY, trail: trail(), edge };
     if (edge) e.stopPropagation();
   }, { capture: true, passive: true });
 
@@ -135,20 +128,17 @@ export function backGesture({ stage, history, allowed = () => true, begin, end, 
     e.stopPropagation();
     if (e.cancelable) e.preventDefault();
     swipe.at = Math.min(width(), Math.max(0, x - swipe.start));
-    swipe.trail = [...swipe.trail.filter((p) => e.timeStamp - p.time < 100), { x: swipe.at, time: e.timeStamp }];
+    swipe.trail.add(swipe.at, e.timeStamp);
     place(swipe.pages, swipe.at);
   }, { capture: true, passive: false });
 
   function release(e) {
     if (!swipe?.pages) { swipe = null; return; }
     e.stopPropagation();
-    const { pages, at, trail } = swipe;
+    const { pages, at, trail: path } = swipe;
     swipe = null;
     moving = null;
-    // Pixels per millisecond at the end; a finger that stopped has none.
-    const recent = trail.filter((p) => e.timeStamp - p.time < 100);
-    const time = recent.length > 1 ? recent.at(-1).time - recent[0].time : 0;
-    const speed = time > 0 ? (recent.at(-1).x - recent[0].x) / time : 0;
+    const speed = path.speed(e.timeStamp);
     const leaves = e.type === 'touchend' && (speed > 0.3 || (speed > -0.3 && at > width() * 0.45));
     const rest = leaves ? width() - at : at;
     const duration = Math.min(SLIDE, Math.max(120, (rest / Math.max(Math.abs(speed), 0.8)) * 1.5));

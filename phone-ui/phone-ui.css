@@ -1,6 +1,6 @@
 /* Colours come from the app: --bg, --card, --line, --text, --dim and --accent. */
 :root {
-  --ui-tabs-height: calc(55px + max(6px, env(safe-area-inset-bottom) - 10px));
+  --ui-tabs-height: calc(54px + max(6px, env(safe-area-inset-bottom) - 10px));
 }
 
 /* ---- pages that slide ---- */
@@ -15,12 +15,10 @@
   display: flex;
   height: var(--ui-tabs-height);
   padding-bottom: max(6px, calc(env(safe-area-inset-bottom) - 10px));
-  border-top: 1px solid var(--line);
   background: var(--bg);
 }
 /* For an app whose pages scroll on behind the tabs. */
 .ui-tabs.translucent {
-  border-top-color: rgba(255, 255, 255, 0.06);
   background: color-mix(in srgb, var(--bg) 82%, transparent);
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
@@ -62,6 +60,38 @@
   line-height: 16px;
   text-align: center;
 }
+
+/* ---- tabs inside a tab ---- */
+
+.ui-subs { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.ui-subs-bar {
+  position: relative;
+  flex: none;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  margin: 8px 12px 4px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--card);
+}
+.ui-subs-bar i { position: absolute; top: 3px; bottom: 3px; left: 3px; border-radius: 9px; background: color-mix(in srgb, var(--text) 16%, var(--card)); }
+.ui-subs-bar button {
+  position: relative;
+  min-height: 38px;
+  margin: 0;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--dim);
+  font: 600 15px/1.2 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  text-align: center;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+.ui-subs-bar button[aria-current="true"] { color: var(--text); }
+.ui-subs-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.ui-subs-panel { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--bg); }
 
 /* ---- fields above the keyboard, whatever the app does with them otherwise ---- */
 
