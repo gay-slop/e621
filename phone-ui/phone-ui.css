@@ -70,12 +70,31 @@
   inset: auto 0 auto 0;
   z-index: 60 !important;
   margin: 0 !important;
-  padding: 32px 12px 8px !important;
-  /* Only the field has edges; the page fades out behind it and can still be tapped there. */
-  background: linear-gradient(to top, var(--bg) 25%, transparent) !important;
+  padding: 8px 12px !important;
+  background: none !important;
   pointer-events: none;
 }
 .ui-raised > * { pointer-events: auto; }
+/* Only the field has edges. The page fades out slowly above it, and from there to the bottom of the
+   screen nothing is left of it, because the keyboard has round corners and lets some light through. */
+.ui-raised::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: -112px;
+  left: 0;
+  right: 0;
+  bottom: -100vh;
+  background: linear-gradient(to bottom,
+    transparent 0,
+    color-mix(in srgb, var(--bg) 6%, transparent) 20px,
+    color-mix(in srgb, var(--bg) 22%, transparent) 45px,
+    color-mix(in srgb, var(--bg) 48%, transparent) 72px,
+    color-mix(in srgb, var(--bg) 74%, transparent) 98px,
+    color-mix(in srgb, var(--bg) 92%, transparent) 124px,
+    var(--bg) 145px);
+}
+.ui-typing .ui-tabs { visibility: hidden; }
 
 /* ---- search bar ---- */
 

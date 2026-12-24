@@ -327,12 +327,9 @@ const pages = backGesture({
     }
     if (shown && !went) shown.hidden = true;
   },
-  // On the search screen and search results, nothing else uses sideways swipes, so a rightward
-  // swipe starting anywhere goes back too (not on the text field or its suggestions).
-  starts(e) {
-    if (e.target.closest('#tabs')) return false;
-    return (!viewerOpen() && ['search', 'results'].includes(current?.s) && !e.target.closest('input, textarea, select, .ac')) || undefined;
-  },
+  // On the search screen and search results, nothing else uses sideways swipes.
+  anywhere: () => !viewerOpen() && ['search', 'results'].includes(current?.s),
+  starts: (e) => !e.target.closest('#tabs'),
 });
 
 // Shows another tab with its remembered trail: the history is rebuilt from it, so back

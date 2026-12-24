@@ -46,7 +46,7 @@ export class SearchScreen {
     });
     this.star = h('button', { type: 'button', class: 'ibtn', title: 'Save search', onclick: () => this.toggleStar() }, icon('star'));
     this.clear = h('button', { type: 'button', class: 'ibtn', title: 'Clear', onclick: () => { this.input.value = ''; this.input.focus(); this.changed(); } }, icon('x'));
-    this.ac = h('div', { class: 'ac', hidden: true });
+    this.ac = h('div', { class: 'ac', hidden: true, 'data-no-back': true });
     this.lists = h('div', { class: 'lists' });
     const form = h('form', { class: 'searchbar', onsubmit: (e) => { e.preventDefault(); this.submit(); } },
       icon('search', 'lead'), this.input, this.clear, this.star);

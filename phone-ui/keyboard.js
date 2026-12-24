@@ -31,6 +31,8 @@ function raise(box, loose) {
   gap.style.cssText = `height:${box.offsetHeight}px;margin:${getComputedStyle(box).margin};flex:none`;
   box.before(gap);
   box.classList.add('ui-raised');
+  // Hides the tabs, which would show behind the keyboard.
+  document.documentElement.classList.add('ui-typing');
   raised = { box, gap, loose };
   place();
   // With a keyboard that is not on the screen there is nothing to rise above.
@@ -41,6 +43,7 @@ function raise(box, loose) {
 function lower() {
   if (!raised) return;
   raised.box.classList.remove('ui-raised');
+  document.documentElement.classList.remove('ui-typing');
   raised.box.style.bottom = '';
   raised.gap.remove();
   raised = null;

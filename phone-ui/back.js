@@ -6,6 +6,15 @@ const SLIDE = 320;
 const EDGE = 28;
 const PARALLAX = 30;
 
+/** Whether something under the finger has its own use for a drag to the right. */
+function dragsItself(target) {
+  if (target.closest('input[type=range], select, audio, video, .ui-tabs, .ui-raised, [data-no-back]')) return true;
+  const field = target.closest('input, textarea, [contenteditable]');
+  if (field && field === document.activeElement) return true;
+  for (let el = target; el; el = el.parentElement) if (el.scrollLeft > 0) return true;
+  return false;
+}
+
 /**
  * `stage`: the element the pages fill.
  * `history`: a tabHistory. Its page is popped once it is decided that the page leaves.
@@ -13,9 +22,12 @@ const PARALLAX = 30;
  * `begin()`: shows the previous page under this one and returns `{ over, under, fade }`, or null.
  *   `under` may be missing; `fade` is an optional element that disappears on the way.
  * `end(pages, went)`: the slide is over; removes or hides the page that is not needed.
- * `starts(e)`: optional; true lets a swipe start anywhere, false forbids it, otherwise only at the edge.
+ * `anywhere`: true, or a function of the touch, to let a swipe start anywhere and not only at the left edge.
+ *   Things that are dragged sideways themselves keep their drags: sliders, the field being typed in, a row
+ *   that is scrolled away from its start, the tabs, and whatever has the attribute `data-no-back`.
+ * `starts(e)`: optional; false forbids a swipe that starts with this touch, also at the edge.
  */
-export function backGesture({ stage, history, allowed = () => true, begin, end, starts = () => undefined }) {
+export function backGesture({ stage, history, allowed = () => true, begin, end, anywhere = false, starts = () => true }) {
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const width = () => stage.clientWidth || innerWidth;
   const canGoBack = () => history.depth > 0 && allowed();
@@ -87,9 +99,9 @@ export function backGesture({ stage, history, allowed = () => true, begin, end, 
     swipe = null;
     if (e.defaultPrevented || e.touches.length !== 1) return;
     const t = e.touches[0];
-    const may = starts(e);
     const edge = t.clientX < EDGE;
-    if (may === false || (!edge && !may) || !canGoBack()) return;
+    if (!edge && !(typeof anywhere === 'function' ? anywhere(e) : anywhere)) return;
+    if ((!edge && dragsItself(e.target)) || starts(e) === false || !canGoBack()) return;
     swipe = { x: t.clientX, y: t.clientY, trail: [], edge };
     if (edge) e.stopPropagation();
   }, { capture: true, passive: true });
@@ -101,7 +113,8 @@ export function backGesture({ stage, history, allowed = () => true, begin, end, 
     if (!swipe.pages) {
       const y = Math.abs(t.clientY - swipe.y);
       if (y > 10 && y > x) { swipe = null; return; }
-      if (x < -10) { swipe = null; return; }
+      // To the left, or the page is already scrolling.
+      if (x < -10 || (!swipe.edge && !e.cancelable)) { swipe = null; return; }
       if (swipe.edge) e.stopPropagation();
       if (x > y && e.cancelable) e.preventDefault();
       if (x < 8 || x <= y) return;
