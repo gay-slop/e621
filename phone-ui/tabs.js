@@ -3,6 +3,7 @@
 /**
  * Fills `nav` with a button per tab: `{ id, label, icon }`, the icon as SVG text or an element.
  * `pick(id)` is called for every tap, also on the tab that is already open.
+ * With the class `translucent` on `nav`, what is behind the tabs shows through, blurred.
  */
 export function tabBar(nav, tabs, pick) {
   nav.classList.add('ui-tabs');
