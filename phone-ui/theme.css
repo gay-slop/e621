@@ -1,0 +1,36 @@
+/* The common look: flat dark surfaces told apart by their shade, without borders, and one accent
+   colour that each app sets for itself in its own :root, along with colours that mean something there.
+   An app with a look of its own leaves this file out and sets the variables that phone-ui.css uses. */
+:root {
+  color-scheme: dark;
+
+  --bg: #000;
+  --card: #16161a;       /* cards, rows, fields */
+  --raised: #26262c;     /* buttons and chips, also on a card */
+  --selected: #34343e;   /* the chosen one of several */
+  --float: #2f2f38;      /* what lies over the page, such as a message */
+  --line: #2a2a30;       /* between rows of the same card */
+  --text: #f2f2f5;
+  --dim: #9a9aa4;
+
+  --accent: #6c8cff;
+  --on-accent: #000;
+  /* The accent as a surface, for something switched on. */
+  --tint: color-mix(in srgb, var(--accent) 22%, var(--card));
+
+  --good: #4cd07d;
+  --warn: #ffb020;
+  --bad: #ff5a4e;
+
+  --radius-s: 8px;       /* inside other things */
+  --radius: 12px;        /* buttons, fields, rows */
+  --radius-l: 16px;      /* cards and sheets */
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body {
+  color: var(--text);
+  font: 16px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+[hidden] { display: none !important; }

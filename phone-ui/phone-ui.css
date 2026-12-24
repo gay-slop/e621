@@ -1,4 +1,4 @@
-/* Colours come from the app: --bg, --card, --line, --text, --dim and --accent. */
+/* Colours come from theme.css or from the app: --bg, --card, --raised, --line, --text, --dim and --accent. */
 :root {
   --ui-tabs-height: calc(54px + max(6px, env(safe-area-inset-bottom) - 10px));
 }
@@ -72,10 +72,10 @@
   grid-auto-columns: minmax(0, 1fr);
   margin: 8px 12px 4px;
   padding: 3px;
-  border-radius: 12px;
+  border-radius: var(--radius, 12px);
   background: var(--card);
 }
-.ui-subs-bar i { position: absolute; top: 3px; bottom: 3px; left: 3px; border-radius: 9px; background: color-mix(in srgb, var(--text) 16%, var(--card)); }
+.ui-subs-bar i { position: absolute; top: 3px; bottom: 3px; left: 3px; border-radius: 9px; background: var(--selected, #34343e); }
 .ui-subs-bar button {
   position: relative;
   min-height: 38px;
@@ -129,8 +129,8 @@
 /* ---- search bar ---- */
 
 .ui-search { flex: none; box-sizing: border-box; margin: 0; padding: 8px 12px; background: var(--bg); }
-.ui-search-field { display: flex; align-items: center; height: 44px; padding-left: 12px; border-radius: 14px; background: var(--card); }
-.ui-raised .ui-search-field { background: var(--line); }
+.ui-search-field { display: flex; align-items: center; height: 44px; padding-left: 12px; border-radius: var(--radius-l, 16px); background: var(--card); }
+.ui-raised .ui-search-field { background: var(--raised, var(--line)); }
 .ui-search-lead { flex: none; width: 20px; height: 20px; color: var(--dim); }
 .ui-search svg { width: 100%; height: 100%; display: block; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .ui-search input {
