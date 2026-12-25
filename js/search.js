@@ -211,13 +211,13 @@ export class SearchScreen {
           h('button', { class: 'ibtn sm', title: 'Remove', onclick: () => { removeRecent(q); this.renderLists(); } }, icon('x')),
         ]);
     if (store.saved.length) {
-      this.lists.append(h('h2', null, 'Saved'), h('div', { class: 'ui-list' }, ...store.saved.map((q) => row(q, true))));
+      this.lists.append(h('h2', null, 'Saved'), h('div', { class: 'ui-list plain' }, ...store.saved.map((q) => row(q, true))));
     }
     const recent = store.recent.filter((q) => !isSaved(q));
     if (recent.length) {
       this.lists.append(h('h2', null, 'Recent',
         h('button', { class: 'link', onclick: () => { clearRecent(); this.renderLists(); } }, 'Clear')),
-      h('div', { class: 'ui-list' }, ...recent.map((q) => row(q, false))));
+      h('div', { class: 'ui-list plain' }, ...recent.map((q) => row(q, false))));
     }
     if (!store.saved.length && !recent.length) {
       this.lists.append(h('p', { class: 'muted hint' }, 'Saved and recent searches appear here.'));

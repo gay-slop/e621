@@ -354,6 +354,10 @@
   pointer-events: none;
 }
 
+/* For search results: the rows lie on the page itself, each with a line under it, also the last. */
+.ui-list.plain { border-radius: 0; background: none; }
+.ui-list.plain > *::before { top: auto; bottom: 0; }
+
 /* ---- rows that are swiped away ---- */
 
 .ui-swipe { position: relative; }
