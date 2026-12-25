@@ -2,11 +2,20 @@
 :root {
   --ui-tabs-height: calc(54px + max(6px, env(safe-area-inset-bottom) - 10px));
   --ui-search-height: 60px;
+  --ui-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 14' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.2 1.2L6.8 7l-5.6 5.8'/%3E%3C/svg%3E");
 }
 
 /* ---- pages that slide ---- */
 
-.ui-over { z-index: 1; box-shadow: -10px 0 30px #000; }
+.ui-over { z-index: 1; }
+.ui-shade {
+  position: absolute;
+  z-index: 1;
+  width: 40px;
+  margin-left: -40px;
+  background: linear-gradient(to left, rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0.36) 35%, rgba(0, 0, 0, 0.1) 72%, transparent);
+  pointer-events: none;
+}
 
 /* ---- titles ---- */
 
@@ -351,6 +360,22 @@
   right: 0;
   height: 1px;
   background: var(--line);
+  pointer-events: none;
+}
+
+/* A row that opens a page, or every row of a menu, has an arrow at its end. */
+.ui-list.menu > *, .ui-list > .ui-opens { padding-right: 36px !important; }
+.ui-list.menu > *::after, .ui-list > .ui-opens::after {
+  content: "";
+  position: absolute;
+  top: calc(50% - 7px);
+  right: 14px;
+  width: 8px;
+  height: 14px;
+  background: var(--dim);
+  opacity: 0.7;
+  -webkit-mask: var(--ui-arrow) center / contain no-repeat;
+  mask: var(--ui-arrow) center / contain no-repeat;
   pointer-events: none;
 }
 

@@ -28,10 +28,22 @@ export function backGesture({ stage, history, allowed = () => true, begin, end, 
   let moving = null;
   let swipe = null;
 
+  /** The shadow at the edge of the page: apart from it, so that it can fade on the way instead of going at the end. */
+  function lift(pages) {
+    const { over } = pages;
+    over.classList.add('ui-over');
+    if (pages.shade) return;
+    pages.shade = document.createElement('i');
+    pages.shade.className = 'ui-shade';
+    pages.shade.style.cssText = `left:${over.offsetLeft}px;top:${over.offsetTop}px;height:${over.offsetHeight}px`;
+    over.before(pages.shade);
+  }
+
   function look({ under, fade }, x) {
     const part = x / width();
     return {
       over: { transform: `translateX(${x}px)` },
+      shade: { transform: `translateX(${x}px)`, opacity: String(1 - part) },
       under: under && { transform: `translateX(${(part - 1) * PARALLAX}%)`, filter: `brightness(${0.5 + part / 2})` },
       fade: fade && { opacity: String(1 - part) },
     };
@@ -41,7 +53,10 @@ export function backGesture({ stage, history, allowed = () => true, begin, end, 
     for (const [name, style] of Object.entries(look(pages, x))) if (style) Object.assign(pages[name].style, style);
   }
 
-  function unplace({ over, under, fade }) {
+  function unplace(pages) {
+    const { over, under, fade } = pages;
+    pages.shade?.remove();
+    pages.shade = null;
     over.classList.remove('ui-over');
     for (const el of [over, under]) if (el) el.style.transform = el.style.filter = '';
     if (fade) fade.style.opacity = '';
@@ -49,7 +64,7 @@ export function backGesture({ stage, history, allowed = () => true, begin, end, 
 
   /** Slides `over` from one place to another. `done` runs once, also when something interrupts. */
   function slide(pages, from, to, duration, done) {
-    pages.over.classList.add('ui-over');
+    lift(pages);
     const first = look(pages, from);
     const last = look(pages, to);
     place(pages, to);
@@ -115,7 +130,7 @@ export function backGesture({ stage, history, allowed = () => true, begin, end, 
       if (!pages) { swipe = null; return; }
       swipe.pages = pages;
       swipe.start = x;
-      pages.over.classList.add('ui-over');
+      lift(pages);
       const mine = swipe;
       // Something else, such as a tab, takes over: this page stays.
       moving = { finish() {

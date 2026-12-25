@@ -1,2 +1,2 @@
-Copied from https://github.com/gay-slop/phone-ui at 5518dac.
+Copied from https://github.com/gay-slop/phone-ui at cec17f6.
 Change it there, not here.
