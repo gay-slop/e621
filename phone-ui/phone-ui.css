@@ -1,11 +1,125 @@
 /* Colours come from theme.css or from the app: --bg, --card, --raised, --line, --text, --dim and --accent. */
 :root {
   --ui-tabs-height: calc(54px + max(6px, env(safe-area-inset-bottom) - 10px));
+  --ui-search-height: 60px;
 }
 
 /* ---- pages that slide ---- */
 
 .ui-over { z-index: 1; box-shadow: -10px 0 30px #000; }
+
+/* ---- titles ---- */
+
+.ui-large-title { margin: 0; padding-top: 36px; font: 700 32px/40px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; letter-spacing: 0.2px; }
+.ui-title { position: absolute; z-index: 1; top: 0; left: 0; right: 0; display: flex; align-items: center; height: 44px; pointer-events: none; }
+.ui-title > button { pointer-events: auto; }
+.ui-title::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: color-mix(in srgb, var(--bg) 45%, transparent);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.ui-title.filled::before { opacity: 1; }
+.ui-title-small {
+  position: absolute;
+  left: 56px;
+  right: 56px;
+  overflow: hidden;
+  font: 600 17px/44px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+.ui-title.small .ui-title-small { opacity: 1; }
+
+/* ---- a button over the pages ---- */
+
+.ui-float-layer { position: relative; flex: none; height: 0; z-index: 4; }
+.ui-float {
+  position: absolute;
+  right: 16px;
+  bottom: 12px;
+  width: 56px;
+  height: 56px;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent, #000);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.65);
+  touch-action: manipulation;
+  transition: opacity 0.1s, bottom 0.25s;
+}
+.ui-float.away { opacity: 0; pointer-events: none; }
+/* Over the shade of a raised field until the keyboard covers it; then gone, because it would shine through. */
+.ui-typing .ui-float-layer { z-index: 61; }
+.ui-typing .ui-float { opacity: 0; transition: opacity 0.05s 0.3s; }
+.ui-float svg, .ui-compose svg { width: 24px; height: 24px; display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ui-float[data-count]:not([data-count=""])::after {
+  content: attr(data-count);
+  position: absolute;
+  top: 0;
+  right: 0;
+  min-width: 12px;
+  padding: 0 4px;
+  border: 2px solid var(--bg);
+  border-radius: 12px;
+  background: var(--notice, #ffb020);
+  color: #000;
+  font: 600 12px/16px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  text-align: center;
+}
+
+/* ---- a field that sends ---- */
+
+.ui-compose { display: flex; align-items: flex-end; gap: 8px; }
+.ui-compose textarea {
+  flex: 1;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 44px;
+  max-height: 140px;
+  margin: 0;
+  padding: 11px 14px;
+  display: block;
+  resize: none;
+  border: 0;
+  outline: 0;
+  border-radius: var(--radius-l, 16px);
+  background: var(--card);
+  color: inherit;
+  font: 16px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+.ui-compose.ui-raised textarea { background: var(--raised); }
+.ui-compose button {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius, 12px);
+  background: var(--accent);
+  color: var(--on-accent, #000);
+  touch-action: manipulation;
+}
+.ui-compose button:disabled { opacity: 0.4; }
+/* Easier to hit than it looks. */
+.ui-compose button::after { content: ""; position: absolute; inset: -8px -12px -8px -4px; }
 
 /* ---- tabs ---- */
 
@@ -128,9 +242,35 @@
 
 /* ---- search bar ---- */
 
-.ui-search { flex: none; box-sizing: border-box; margin: 0; padding: 8px 12px; background: var(--bg); }
-.ui-search-field { display: flex; align-items: center; height: 44px; padding-left: 12px; border-radius: var(--radius-l, 16px); background: var(--card); }
-.ui-raised .ui-search-field { background: var(--raised, var(--line)); }
+/* Lies over the end of the list before it, which fades out behind the field. The list needs
+   padding-bottom: calc(var(--ui-search-height) + 28px) to show its last row in full. */
+.ui-search {
+  position: relative;
+  z-index: 0;
+  flex: none;
+  box-sizing: border-box;
+  height: var(--ui-search-height);
+  margin: calc(-1 * var(--ui-search-height)) 0 0;
+  padding: 8px 12px;
+  background: none;
+  pointer-events: none;
+}
+.ui-search > * { pointer-events: auto; }
+.ui-search:not(.ui-raised)::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -44px 0 0;
+  background: linear-gradient(to bottom,
+    transparent 0,
+    color-mix(in srgb, var(--bg) 6%, transparent) 12px,
+    color-mix(in srgb, var(--bg) 22%, transparent) 25px,
+    color-mix(in srgb, var(--bg) 48%, transparent) 39px,
+    color-mix(in srgb, var(--bg) 74%, transparent) 53px,
+    color-mix(in srgb, var(--bg) 92%, transparent) 66px,
+    var(--bg) 78px);
+}
+.ui-search-field { display: flex; align-items: center; height: 44px; padding-left: 12px; border-radius: var(--radius-l, 16px); background: var(--raised, var(--line)); }
 .ui-search-lead { flex: none; width: 20px; height: 20px; color: var(--dim); }
 .ui-search svg { width: 100%; height: 100%; display: block; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .ui-search input {
@@ -152,3 +292,101 @@
 .ui-search input::-webkit-search-cancel-button { display: none; }
 .ui-search-clear { flex: none; width: 44px; height: 44px; padding: 13px; border: 0; background: none; color: var(--dim); }
 .ui-search-clear[hidden] { display: none; }
+
+/* ---- messages ---- */
+
+.ui-toast {
+  position: fixed;
+  z-index: 70;
+  left: 12px;
+  right: 12px;
+  bottom: var(--ui-toast-bottom, calc(var(--ui-tabs-height) + 12px));
+  box-sizing: border-box;
+  max-width: 560px;
+  min-height: 48px;
+  margin: 0 auto;
+  padding: 4px 4px 4px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: var(--radius-l, 16px);
+  background: var(--float, #2f2f38);
+  color: var(--text);
+  font: 15px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+  touch-action: none;
+  transition: transform 0.25s, opacity 0.25s;
+  animation: ui-toast 0.25s cubic-bezier(0.25, 0.8, 0.3, 1);
+}
+@keyframes ui-toast { from { transform: translateY(24px); opacity: 0; } }
+.ui-toast.gone { transform: translateY(24px); opacity: 0; pointer-events: none; }
+.ui-toast span { flex: 1; min-width: 0; padding: 8px 12px 8px 0; overflow-wrap: anywhere; }
+.ui-toast button {
+  flex: none;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius, 12px);
+  background: none;
+  color: var(--accent);
+  font: 600 15px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+.ui-typing .ui-toast { bottom: calc(var(--ui-typing-height) + 8px); }
+
+/* ---- menus ---- */
+
+/* For menus, and for short rows with little inside. Tasks, events and other things with more to them are
+   better as separate cards. Connected rows, as on iOS: only the ends are round, and a line that starts at the text divides them.
+   Every child is a row; the app gives it its padding. */
+.ui-list { flex: none; overflow: hidden; border-radius: var(--radius-l, 16px); background: var(--card); }
+.ui-list:empty { display: none; }
+.ui-list > * { position: relative; margin: 0 !important; border-radius: 0 !important; }
+/* Over the end of the row before. The first one that shows has it just outside the list. */
+.ui-list > *::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: -1px;
+  left: var(--ui-list-inset, 14px);
+  right: 0;
+  height: 1px;
+  background: var(--line);
+  pointer-events: none;
+}
+
+/* ---- rows that are swiped away ---- */
+
+.ui-swipe { position: relative; }
+.ui-delete {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(100% + 8px);
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius, 12px);
+  background: var(--bad, #ff5a4e);
+  color: var(--on-accent, #000);
+  touch-action: none;
+}
+/* In the middle, and next to the row once letting go deletes it. */
+.ui-delete.archive { background: var(--selected, #34343e); color: var(--text); }
+.ui-delete svg {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 24px;
+  height: 24px;
+  transform: translate(-50%, -50%);
+  transition: left 0.2s, transform 0.2s;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ui-list > * > .ui-delete { left: 100%; border-radius: 0; }
+.ui-delete.full svg { left: 26px; transform: translate(-50%, -50%) scale(1.15); }

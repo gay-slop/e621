@@ -4,7 +4,7 @@
  * Whether `target` has its own use for a sideways drag: 1 to the right, -1 to the left.
  * A row that scrolls keeps the drag for as long as it can scroll that way.
  */
-export function dragsItself(target, direction, marked) {
+export function partDrags(target, direction, marked) {
   if (target.closest(`input[type=range], select, audio, video, .ui-tabs, .ui-raised, ${marked}`)) return true;
   const field = target.closest('input, textarea, [contenteditable]');
   if (field && field === document.activeElement) return true;
@@ -13,6 +13,12 @@ export function dragsItself(target, direction, marked) {
     if (room > 1 && /auto|scroll/.test(getComputedStyle(el).overflowX)) return true;
   }
   return false;
+}
+
+/** The same, also for a row that can be deleted: swiped to the left, and back when its button shows. */
+export function dragsItself(target, direction, marked) {
+  const row = target.closest('.ui-swipe');
+  return (!!row && (direction < 0 || !!row.querySelector('.ui-delete'))) || partDrags(target, direction, marked);
 }
 
 /** Collects where a finger was, for its speed when it lets go, in pixels per millisecond. */
