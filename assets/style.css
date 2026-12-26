@@ -25,7 +25,7 @@ a { color: #7fc4ff; text-decoration: none; }
 /* The document never scrolls: each screen pins its header and scrolls (and bounces)
    only the content area beneath it. */
 #screens { position: fixed; inset: 0; }
-.screen { position: absolute; inset: 0; overflow: hidden; background: var(--bg); }
+.screen { --ui-pull-top: var(--head, 0px); position: absolute; inset: 0; overflow: hidden; background: var(--bg); }
 .screen > .scroll {
   position: absolute;
   inset: 0;
@@ -161,22 +161,6 @@ h1.qbtn { background: none; font-size: 18px; }
   animation: spin 0.8s linear infinite;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
-.ptr {
-  position: absolute;
-  top: calc(var(--head, 0px) + 12px);
-  left: 50%;
-  z-index: 4;
-  width: 28px;
-  height: 28px;
-  margin-left: -14px;
-  border-radius: 50%;
-  border: 3px solid rgba(255, 255, 255, 0.15);
-  border-top-color: var(--accent);
-  opacity: 0;
-  pointer-events: none;
-}
-.ptr.spin { opacity: 1 !important; animation: spin 0.8s linear infinite; }
-
 /* tabs */
 #tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; }
 #tabs .icon { width: 24px; height: 24px; }

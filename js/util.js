@@ -36,76 +36,8 @@ export function screenParts(el, header, ...content) {
   let scroll = el.querySelector(':scope > .scroll');
   if (!scroll) scroll = h('div', { class: 'scroll' });
   scroll.replaceChildren(...content);
-  el.replaceChildren(scroll, pinHeader(header), ...el.querySelectorAll(':scope > .ptr'));
+  el.replaceChildren(...el.querySelectorAll(':scope > .ui-pull'), scroll, pinHeader(header));
   return scroll;
-}
-
-// Pull down at the top of a screen's content to refresh it. At the top, the app moves the
-// content itself instead of the native bounce, so the spinner follows the finger exactly.
-// onRefresh(clear) should call clear() to empty the screen, then load and show new content.
-const PULL = 70;
-const HOLD = 56;
-
-export function pullToRefresh(screen, onRefresh) {
-  const sc = scroller(screen);
-  const ind = h('div', { class: 'ptr' });
-  screen.append(ind);
-  let t = null;
-  let busy = false;
-  const move = (y, animate) => {
-    sc.style.transition = animate ? 'transform .2s ease-out' : 'none';
-    sc.style.transform = y ? `translateY(${y}px)` : '';
-  };
-  const reset = () => {
-    ind.style.opacity = '0';
-    ind.style.transform = '';
-    move(0, true);
-  };
-  sc.addEventListener('touchstart', (e) => {
-    const p = e.touches[0];
-    t = !busy && e.touches.length === 1 && sc.scrollTop <= 0 ? { x: p.clientX, y: p.clientY, off: 0, pulling: false } : null;
-  }, { passive: true });
-  sc.addEventListener('touchmove', (e) => {
-    if (!t) return;
-    const p = e.touches[0];
-    const dx = p.clientX - t.x;
-    const dy = p.clientY - t.y;
-    if (!t.pulling) {
-      if (dy <= 0 || Math.abs(dx) > dy || sc.scrollTop > 0) {
-        if (Math.abs(dx) >= 10 || dy <= -10 || sc.scrollTop > 0) t = null;
-        return;
-      }
-      if (e.cancelable) e.preventDefault();
-      if (dy < 10) return;
-      t.pulling = true;
-    }
-    if (e.cancelable) e.preventDefault();
-    t.off = Math.max(0, dy - 10) * 0.5;
-    const k = Math.min(1, t.off / PULL);
-    move(t.off, false);
-    ind.style.opacity = String(k);
-    ind.style.transform = `rotate(${k * 300}deg)`;
-  }, { passive: false });
-  const end = async () => {
-    if (!t) return;
-    const pulled = t.pulling && t.off >= PULL;
-    const wasPulling = t.pulling;
-    t = null;
-    if (!pulled) { if (wasPulling) reset(); return; }
-    busy = true;
-    ind.style.transform = '';
-    ind.classList.add('spin');
-    move(HOLD, true);
-    try {
-      await onRefresh(() => { move(0, false); });
-    } finally {
-      busy = false;
-      ind.classList.remove('spin');
-      reset();
-    }
-  };
-  sc.addEventListener('touchend', end);
-  sc.addEventListener('touchcancel', () => { if (t?.pulling) reset(); t = null; });
 }
 
 export const scroller = (el) => el?.querySelector(':scope > .scroll');

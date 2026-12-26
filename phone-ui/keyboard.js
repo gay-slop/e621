@@ -2,6 +2,8 @@
 // iOS scrolls the page only when the focused field would end up behind the keyboard,
 // so the field is moved before it gets the focus, to where the last keyboard ended.
 
+import { REST } from './top.js';
+
 const known = () => `keyboard.${innerWidth > innerHeight ? 'wide' : 'tall'}`;
 let raised = null;
 let strict = false;
@@ -22,7 +24,7 @@ function place() {
   raised.box.style.bottom = `${Math.round(height)}px`;
   // For what has to stay above the field.
   document.documentElement.style.setProperty('--ui-typing-height', `${Math.round(height) + raised.box.offsetHeight}px`);
-  if (window.visualViewport?.offsetTop > 0 || window.scrollY > 0) window.scrollTo(0, 0);
+  if (window.visualViewport?.offsetTop > 0 || window.scrollY > REST) window.scrollTo(0, REST);
 }
 
 function raise(box, loose) {

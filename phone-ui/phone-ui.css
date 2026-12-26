@@ -17,11 +17,41 @@
   pointer-events: none;
 }
 
+/* ---- pull to refresh ---- */
+
+.ui-pull {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  margin-left: -14px;
+  border: 3px solid rgba(255, 255, 255, 0.15);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+}
+.ui-pull.spin { animation: ui-pull 0.8s linear infinite; transition: opacity 0.2s; }
+@keyframes ui-pull { to { transform: rotate(360deg); } }
+
 /* ---- titles ---- */
 
 .ui-large-title { margin: 0; padding-top: 36px; font: 700 32px/40px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; letter-spacing: 0.2px; }
 .ui-title { position: absolute; z-index: 1; top: 0; left: 0; right: 0; display: flex; align-items: center; height: 44px; pointer-events: none; }
-.ui-title > button { pointer-events: auto; }
+.ui-title > button, .ui-title > textarea { pointer-events: auto; }
+.ui-title.titled { height: auto; min-height: 44px; align-items: flex-start; }
+.ui-title > .ui-title-text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  /* As wide as the button, so that the text is in the middle of the screen. */
+  padding: 11px 48px 11px 0;
+  font: 600 17px/22px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
 .ui-title::before {
   content: "";
   position: absolute;

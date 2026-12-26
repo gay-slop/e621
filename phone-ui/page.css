@@ -1,4 +1,4 @@
-/* The page itself never scrolls. An opaque background and the black status bar of the head tags
+/* The page itself never scrolls, but for one pixel that tells the taps on the status bar (see top.js). An opaque background and the black status bar of the head tags
    keep iOS from drawing its blur at the top. */
 html, body {
   height: 100%;
@@ -7,4 +7,7 @@ html, body {
   overscroll-behavior: none;
   background: var(--bg);
 }
+html { overflow-y: scroll; scrollbar-width: none; }
+html::-webkit-scrollbar { display: none; }
+html::after { content: ''; display: block; height: calc(100% + 1px); }
 body { position: fixed; inset: 0; }

@@ -1,4 +1,6 @@
-import { $, h, icon, toast, screenParts, scroller, pullToRefresh } from './util.js';
+import { $, h, icon, toast, screenParts, scroller } from './util.js';
+import { refreshable } from '../phone-ui/refresh.js';
+import { toTop } from '../phone-ui/top.js';
 import { store, loadState, onSettings, setSetting, addRecent, removeRecent, isSaved, toggleSaved } from './state.js';
 import { ORDERS, todayET, addDays, PERIODS, dateTag, dateLabel, allPosts, bakeOrder, orderOf, withOrder, stripOrder } from './query.js';
 import { Feed } from './feed.js';
@@ -157,14 +159,7 @@ function resultsPage(q, { raw = false, title, urgent = false } = {}) {
     feed.el);
   main.append(el);
   page = { el, feed, key };
-  page.refresh = () => {
-    const f = new Feed(q, openPost, { raw });
-    page.feed.destroy();
-    page.feed = f;
-    scroller(el).replaceChildren(f.el);
-    f.more();
-  };
-  pullToRefresh(el, async (clear) => {
+  refreshable(scroller(el), async (clear) => {
     const f = new Feed(q, openPost, { raw });
     page.feed.destroy();
     page.feed = f;
@@ -345,7 +340,7 @@ function switchTab(t, states) {
 
 let tabBarShown = null;
 const tabs = tabBar($('#tabs'), [], (t) => {
-  if (t === current?.t) resetTab(t);
+  if (t === current?.t) tapTab(t);
   else switchTab(t);
 });
 
@@ -361,22 +356,19 @@ function renderTabs() {
   tabs.select(current?.t);
 }
 
-// Back to the tab's first screen, reloaded: Posts shows today's or all posts again from the
-// top, Search an empty search, Favorites reloads, Settings scrolls to the top.
-function resetTab(t) {
-  const root = { ...ROOTS[t], t };
-  scrollPos.delete(scrollKey(root));
-  switchTab(t, [root]);
-  updateBack();
-  if (t === 'daily') {
-    daily.date = todayET();
-    daily.reload();
-  } else if (t === 'search') {
-    search.show('');
-  } else if (t === 'favs') {
-    resultsPage(`fav:${store.user}`, { title: 'Favorites' }).refresh();
+// A tap on the open tab: back to its first screen as it was left, then to the top, then refreshed.
+// At its top, Posts goes to today's posts and Search to an empty search.
+function tapTab(t) {
+  if (nav.index() > 0) {
+    switchTab(t, [{ ...ROOTS[t], t }]);
+    updateBack();
+    return;
   }
-  scroller(screenFor(root))?.scrollTo({ top: 0 });
+  const sc = scroller(screenFor(current));
+  const atTop = !sc || sc.scrollTop <= 4;
+  if (atTop && t === 'daily' && daily.date !== todayET()) daily.setDate(todayET());
+  else if (atTop && t === 'search') search.show('');
+  else toTop(sc);
 }
 
 // A link to a single post (a parent, an only child, a post # link) opens that post directly,
@@ -439,7 +431,7 @@ async function start() {
   loadFilters();
   loadSaved();
   daily.reload();
-  pullToRefresh(daily.el, async (clear) => {
+  refreshable(scroller(daily.el), async (clear) => {
     const f = new Feed(dateTag(daily.date, store.settings.period), openPost, { order: store.settings.dailyOrder });
     daily.feed?.destroy();
     daily.feed = f;
